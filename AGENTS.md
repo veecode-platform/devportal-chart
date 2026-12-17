@@ -36,8 +36,9 @@ CONTRIBUTING.md still describe the 3.x chart (`charts/backstage`), which left th
   that digest, and a tag that nothing re-points must hold it: the product version
   (`4.0.0-rc.1`, `4.0.0`) or `bs_<version>_<timestamp>`. `hack/catalog-index-pin.py
   check` enforces both.
-- Templates stay equal to Red Hat's `charts/rhdh`: only `values.yaml`, `Chart.yaml`,
-  `files/veecode` and the notice in the README are ours.
+- Templates stay equal to Red Hat's `charts/rhdh`, except for the edits listed at the top of
+  `docs/upstream-drift.md`. Besides those, only `values.yaml`, `Chart.yaml`, `files/veecode`,
+  `templates/_veecode.tpl` and the notice in the README are ours.
 - `dynamicPlugins.includes` keeps `dynamic-plugins.default.yaml`, the pointer the
   installer swaps for the catalog index, which enables the factory plugins.
 - Every chart change bumps `version`, and a merged version is released right
