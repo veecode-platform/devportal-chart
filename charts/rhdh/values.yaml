@@ -1,0 +1,996 @@
+# Default values for redhat-developer-hub.
+
+# ── Global ──────────────────────────────────────────────────
+
+# -- Global parameters shared with bitnami subcharts (postgresql, common).
+# Os padrões do DevPortal sobre o values.yaml do charts/rhdh (release-2.1, f284e12). É a única mudança de
+# comportamento do nosso chart em relação ao da Red Hat (D46): nenhum template muda.
+# Os logos padrão (data URI) ficam em files/veecode/logo-*.txt, tirados do app-config.veecode-branding.yaml do 1.1.3.
+# --- Chaves nossas, mantidas no mesmo caminho do chart 1.1.3 (o guia da Red Hat: "If a field you use is not
+# mentioned at all, carry it over as-is"; o schema do charts/rhdh aceita chaves a mais em global e na raiz).
+global:
+  # -- Global Docker image registry. Overrides per-image registries for all containers.
+  imageRegistry: ""
+  # -- Global Docker registry secret names.
+  imagePullSecrets: []
+  # -- Global default StorageClass for PVCs.
+  defaultStorageClass: ""
+  veecode:
+    # !!! Convidado = user:default/admin, sem senha. Só para avaliação, como no 1.1.3 (desligado por padrão).
+    guestAuth:
+      enabled: false
+    branding:
+      title: "VeeCode DevPortal"
+      fullLogoWidth: 180
+      fullLogo: "" # data URI; vazio mantém o logo da VeeCode
+      iconLogo: ""
+    support:
+      url: "https://github.com/veecode-platform/support/discussions"
+      subtitle: "VeeCode DevPortal support"
+      docsUrl: "https://github.com/veecode-platform/support/discussions"
+    # Saídas a mais, junto das NetworkPolicies fixas do charts/rhdh (default-deny; DNS, 443, 6443, Redis e banco).
+    # Lista de regras egress do NetworkPolicy (to/ports). Vazia: nenhuma política a mais.
+    # Fica aqui, e não no extraDeploy de quem instala, porque uma lista extraDeploy no values do usuário
+    # substitui a do chart e apagaria o veecode-auth e o RBAC do plugin Kubernetes.
+    networkPolicy:
+      egress: []
+      # Entradas a mais: lista de regras ingress (from/ports). Vazia: nenhuma política a mais. Instalação
+      # exposta por NodePort ou LoadBalancer precisa liberar a origem do tráfego do nó (ipBlock) na porta 7007.
+      ingress: []
+# ── Chart metadata overrides ────────────────────────────────
+
+# -- Override the chart name used in resource naming.
+nameOverride: developer-hub
+# -- Override the full resource name.
+fullnameOverride: ""
+# -- Labels applied to ALL chart resources.
+commonLabels: {}
+# -- Annotations applied to ALL chart resources.
+commonAnnotations: {}
+# -- Array of extra objects to deploy with the release (rendered through `tpl`).
+# Each element is a complete Kubernetes manifest; Helm template expressions are supported.
+extraDeploy:
+  - |
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: veecode-auth
+      labels:
+        {{- include "rhdh.labels" . | nindent 4 }}
+    data:
+      app-config.veecode-auth.yaml: |
+    {{- if .Values.global.veecode.guestAuth.enabled }}
+    {{ .Files.Get "files/veecode/app-config.veecode-auth.yaml" | indent 4 }}
+    {{- else }}
+        # global.veecode.guestAuth.enabled: false (padrão): sem convidado.
+        {}
+    {{- end }}
+  - |
+    {{- if .Values.kubernetesPlugin.rbac.enabled }}
+    {{- $sa := default (include "rhdh.serviceAccountName" .) .Values.kubernetesPlugin.rbac.serviceAccountName }}
+    {{- $nome := printf "%s-kubernetes-plugin" (include "rhdh.fullname" .) }}
+    {{- if .Values.kubernetesPlugin.rbac.namespaceQualifiedName }}{{ $nome = printf "%s-%s" $nome .Release.Namespace }}{{ end }}
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRole
+    metadata:
+      name: {{ $nome }}
+      labels:
+        {{- include "rhdh.labels" . | nindent 4 }}
+    rules:
+      - apiGroups: [""]
+        resources: [pods, services, limitranges, resourcequotas]
+        verbs: [get, list, watch]
+      - apiGroups: [apps]
+        resources: [deployments, replicasets, statefulsets, daemonsets]
+        verbs: [get, list, watch]
+      - apiGroups: [batch]
+        resources: [cronjobs, jobs]
+        verbs: [get, list, watch]
+      - apiGroups: [networking.k8s.io]
+        resources: [ingresses]
+        verbs: [get, list, watch]
+      - apiGroups: [autoscaling]
+        resources: [horizontalpodautoscalers]
+        verbs: [get, list, watch]
+      - apiGroups: [metrics.k8s.io]
+        resources: [pods]
+        verbs: [get, list, watch]
+    ---
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRoleBinding
+    metadata:
+      name: {{ $nome }}
+      labels:
+        {{- include "rhdh.labels" . | nindent 4 }}
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: ClusterRole
+      name: {{ $nome }}
+    subjects:
+      - kind: ServiceAccount
+        name: {{ $sa }}
+        namespace: {{ .Release.Namespace }}
+    {{- end }}
+  - |
+    {{- with .Values.global.veecode.networkPolicy.egress }}
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: {{ include "rhdh.fullname" $ }}-allow-veecode-egress
+      labels:
+        {{- include "rhdh.labels" $ | nindent 4 }}
+    spec:
+      podSelector:
+        matchLabels:
+          {{- include "rhdh.selectorLabels" $ | nindent 6 }}
+      policyTypes:
+        - Egress
+      egress:
+        {{- toYaml . | nindent 4 }}
+    {{- end }}
+  # Entradas a mais: a allow-router-ingress do charts/rhdh só libera pods de algum namespace
+  # (namespaceSelector: {}), então NodePort, LoadBalancer com externalTrafficPolicy Cluster ou ingress em
+  # hostNetwork chegam pelo IP do nó e são cortados. Regras ingress (from/ports) em global.veecode.networkPolicy.ingress.
+  - |
+    {{- with .Values.global.veecode.networkPolicy.ingress }}
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: {{ include "rhdh.fullname" $ }}-allow-veecode-ingress
+      labels:
+        {{- include "rhdh.labels" $ | nindent 4 }}
+    spec:
+      podSelector:
+        matchLabels:
+          {{- include "rhdh.selectorLabels" $ | nindent 6 }}
+      policyTypes:
+        - Ingress
+      ingress:
+        {{- toYaml . | nindent 4 }}
+    {{- end }}
+image:
+  registry: "docker.io"
+  repository: "veecode/devportal"
+  tag: "4.0.0-rc.1"
+  pullPolicy: "IfNotPresent"
+  # -- Overrides the image tag with an image digest.
+  digest: "sha256:c8a3dacd8094dda1fcbae52f38e908031ae70e805c7858a669c1e7c40f7fc31c"
+# -- Secrets for pulling images from private registries (merged with global.imagePullSecrets).
+imagePullSecrets: []
+# Os fragmentos branding, extensions e product do 1.1.3 entram como padrão do appConfig: assim o appConfig de
+# quem instala vence, como no 1.1.3, onde os ConfigMaps veecode-* vinham antes do app-config-from-configmap.
+# No charts/rhdh o extraAppConfig vem DEPOIS do appConfig e venceria.
+appConfig:
+  auth:
+    providers: {}
+  app:
+    baseUrl: 'https://{{- include "rhdh.hostname" . }}'
+    title: '{{ .Values.global.veecode.branding.title | default "VeeCode DevPortal" }}'
+    # app-defaults hides Settings from the sidebar; the 3.x sidebar had it.
+    sidebar:
+      search: false
+      settings: true
+    branding:
+      fullLogoWidth: '{{ .Values.global.veecode.branding.fullLogoWidth | default 180 }}'
+      fullLogo: '{{ .Values.global.veecode.branding.fullLogo | default (.Files.Get "files/veecode/logo-full.txt") }}'
+      iconLogo: '{{ .Values.global.veecode.branding.iconLogo | default (.Files.Get "files/veecode/logo-icon.txt") }}'
+      theme:
+        light:
+          variant: rhdh
+          mode: light
+          palette:
+            primary:
+              main: '#00857a'
+            secondary:
+              main: '#5a3fc0'
+            navigation:
+              background: '#1b1f23'
+              indicator: '#00b39b'
+              color: '#d8d8d8'
+              selectedColor: '#ffffff'
+            rhdh:
+              general:
+                sidebarBackgroundColor: '#1b1f23'
+                sidebarItemSelectedBackgroundColor: '#00857a'
+        dark:
+          variant: rhdh
+          mode: dark
+          palette:
+            primary:
+              main: '#00857a'
+            secondary:
+              main: '#8b6fe0'
+            navigation:
+              background: '#1b1f23'
+              indicator: '#00b39b'
+              color: '#d8d8d8'
+              selectedColor: '#ffffff'
+            rhdh:
+              general:
+                sidebarBackgroundColor: '#1b1f23'
+                sidebarItemSelectedBackgroundColor: '#00857a'
+    support:
+      url: '{{ .Values.global.veecode.support.url }}'
+      items:
+        - title: '{{ .Values.global.veecode.support.subtitle }}'
+          icon: github
+          links:
+            - url: '{{ .Values.global.veecode.support.docsUrl }}'
+              title: GitHub Issues
+    # One list per installation: it replaces the list of the image, and a list in your values replaces this one.
+    # Only extensions of plugins that the catalog index enables by default.
+    extensions:
+      - sidebar-item:app/create: false
+      - page:home: false
+      - page:veecode-homepage:
+          config:
+            path: /
+            title: Home
+      - home-page-widget:search/search-bar: false
+      - app-root-wrapper:app/global-header
+      - translation:app/global-header-translations
+      - translation:app/veecode-homepage
+      - translation:app/extensions-translations
+      - page:catalog
+      - page:extensions:
+          config:
+            title: Marketplace
+      - page:about
+  backend:
+    baseUrl: 'https://{{- include "rhdh.hostname" . }}'
+    cors:
+      origin: 'https://{{- include "rhdh.hostname" . }}'
+    database:
+      connection:
+        host: ${PG_HOST}
+        port: ${PG_PORT}
+        user: ${PG_USER}
+        password: ${PG_PASSWORD}
+        database: ${PG_DATABASE}
+      client: pg
+    auth:
+      externalAccess:
+        - type: legacy
+          options:
+            subject: legacy-default-config
+            secret: ${BACKEND_SECRET}
+    reading:
+      allow:
+        - host: platform.vee.codes
+  techdocs:
+    builder: local
+    generator:
+      runIn: local
+    publisher:
+      type: local
+  techRadar:
+    url: https://platform.vee.codes/techradar.json
+  # Marketplace nosso (D41, P49): escolhas no banco; a lista de plugins vem das entidades que o instalador
+  # extrai do índice para CATALOG_ENTITIES_EXTRACT_DIR (/extensions no charts/rhdh) + /catalog-entities.
+  extensions:
+    installation:
+      enabled: true
+      saveToSingleFile:
+        file: /devportal-data/extensions-install.yaml
+    directory: /extensions/catalog-entities
+# Convidado: o único fragmento que segue em arquivo à parte, porque é condicional (global.veecode.guestAuth).
+extraAppConfig:
+  - configMapRef: veecode-auth
+    filename: app-config.veecode-auth.yaml
+# - filename: app-config.production.yaml
+#   configMapRef: my-production-config
+
+# 1.1.3: global.auth.backend.enabled false; o BACKEND_SECRET vem do Secret veecode-runtime-secrets (extraEnvFrom).
+# Ligado, o charts/rhdh geraria outro segredo aleatório e o poria por cima (env vence envFrom).
+auth:
+  backend:
+    # -- Enable backend service-to-service authentication.
+    # Generates a random secret unless existingSecretRef is set or value is provided.
+    # Disable if you inject the secret via extraEnvFrom or extraEnv instead.
+    enabled: false
+    # -- Reference an existing Secret instead of generating one.
+    # When not set, the chart auto-generates a random token.
+    existingSecretRef:
+      # -- Name of the existing Secret. When empty, the chart generates one.
+      name: ""
+      # -- Key within the Secret that holds the backend auth token.
+      key: "backend-secret"
+    # -- Use a specific value instead of generating one.
+    value: ""
+# -- Override the container command.
+commandOverride: []
+# -- Override the container arguments entirely. When set, system config arguments are NOT added automatically; you must include them yourself.
+argsOverride: []
+# -- Extra arguments appended after the system config flags.
+extraArgs: []
+# -- Override the container environment variables entirely. When set, system env vars
+# (BACKEND_SECRET, DB credentials, etc.) are NOT added automatically.
+envOverride: []
+# -- Extra environment variables appended after the system env vars.
+extraEnv: []
+# -- Override the container envFrom entirely. When set, extraEnvFrom is ignored.
+# Accepts raw Kubernetes envFrom entries (configMapRef, secretRef, prefix).
+envFromOverride: []
+# -- Extra envFrom entries appended to the container.
+# Accepts raw Kubernetes envFrom entries (configMapRef, secretRef, prefix).
+extraEnvFrom:
+  - secretRef:
+      name: veecode-runtime-secrets # 1.1.3: upstream.backstage.extraEnvVarsSecrets
+# - configMapRef:
+#     name: my-config
+# - secretRef:
+#     name: my-secret
+
+# --- Pré-passo do Marketplace: a imagem lê DEVPORTAL_INSTALLER_CONFIG; o ConfigMap do charts/rhdh,
+# montado por subPath em /opt/app-root/src/dynamic-plugins.yaml, é a configuração do operador; a seleção
+# mesclada vai para /devportal-init, de onde o instalador roda.
+dynamicPlugins:
+  # -- Array of YAML files listing dynamic plugins to include.
+  # Relative paths are resolved from the working directory of the initContainer (`/opt/app-root/src`).
+  includes:
+    - "dynamic-plugins.default.yaml"
+  # Part of the app in 3.x, dynamic plugins in RHDH 2.1, and not in our catalog index: without them the APIs page and
+  # the user and group pages do not exist. A plugins list in your values replaces this one: repeat these entries.
+  plugins:
+    - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-plugin-api-docs@sha256:ef6bddde3bca1ccd52b615c99a3148bcd9bb8c25fcf7d4c7714f8c0bf1c4e52e
+      disabled: false
+    - package: oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-app-defaults@sha256:ad8d67a17eea8a70e86cb55e7be5eb4a264b3c8cc74705134ec2494e412818fa
+      disabled: false
+    - package: oci://registry.access.redhat.com/rhdh/backstage-plugin-org@sha256:2dce8dde828e2a2ff1969526fdc3b6cbe7e2796bf91f0207d7a88d1290708614
+      disabled: false
+  # -- Maximum uncompressed size (in bytes) of a single dynamic plugin entry.
+  maxEntrySize: 40000000
+  # -- Volume configuration for the dynamic plugins root directory.
+  volume:
+    # -- Volume type: "ephemeral" (auto-provisioned PVC per pod), "emptyDir" (scratch space, lost on pod restart),
+    # "pvc" (pre-existing PersistentVolumeClaim), or "statefulSetPVC" (StatefulSet volumeClaimTemplate; requires workload.kind=StatefulSet).
+    type: "ephemeral"
+    # -- Ephemeral volume configuration. Used when type is "ephemeral".
+    # The chart builds the full ephemeral.volumeClaimTemplate.spec from these fields.
+    ephemeral:
+      # -- StorageClass for the ephemeral volume. When empty, uses global.defaultStorageClass
+      # or the cluster default.
+      storageClassName: ""
+      # -- Access modes for the ephemeral PVC.
+      accessModes:
+        - "ReadWriteOnce"
+      # -- Resource requests for the ephemeral PVC.
+      resources:
+        requests:
+          storage: "5Gi"
+    # -- Raw Kubernetes emptyDir volume spec. Used when type is "emptyDir".
+    emptyDir: {}
+    # -- Raw Kubernetes persistentVolumeClaim volume spec. Used when type is "pvc".
+    pvc:
+      claimName: ""
+    # -- StatefulSet-owned PVC volume spec. Used when type is "statefulSetPVC".
+    statefulSetPVC:
+      # -- StorageClass. When empty, uses global.defaultStorageClass or the cluster default.
+      storageClassName: ""
+      # -- Access modes for the StatefulSet-owned PVC.
+      accessModes:
+        - "ReadWriteOnce"
+      # -- Resource requests for the StatefulSet-owned PVC.
+      resources:
+        requests:
+          storage: "5Gi"
+  # -- Configuration for the install-dynamic-plugins init container.
+  initContainer:
+    # -- Override the default command. Leave empty to use the default (./install-dynamic-plugins.sh /dynamic-plugins-root).
+    commandOverride:
+      - /bin/sh
+      - -c
+      - >-
+        node regenerate-extensions-install.js --config app-config.yaml --config app-config.example.yaml --config app-config.example.production.yaml --config app-config-from-configmap.yaml && node merge-dynamic-plugins.js && cd /devportal-init && exec /opt/app-root/src/install-dynamic-plugins.sh /dynamic-plugins-root
+    # -- Override the default arguments. Leave empty to use the defaults.
+    argsOverride: []
+    # -- Extra arguments appended after the default arguments. Ignored when argsOverride is set.
+    extraArgs: []
+    # -- Extra environment variables appended after the system env vars
+    # (NPM_CONFIG_USERCONFIG, MAX_ENTRY_SIZE, CATALOG_INDEX_IMAGE, etc.).
+    extraEnv:
+      - {name: DEVPORTAL_DB_PATH, value: /devportal-init}
+      - {name: DEVPORTAL_INSTALLER_CONFIG, value: /devportal-init/dynamic-plugins.yaml}
+      - {name: DEVPORTAL_OPERATOR_CONFIG, value: /opt/app-root/src/dynamic-plugins.yaml}
+      - {name: PG_HOST, valueFrom: {secretKeyRef: {name: veecode-runtime-secrets, key: PG_HOST}}}
+      - {name: PG_PORT, valueFrom: {secretKeyRef: {name: veecode-runtime-secrets, key: PG_PORT}}}
+      - {name: PG_USER, valueFrom: {secretKeyRef: {name: veecode-runtime-secrets, key: PG_USER}}}
+      - {name: PG_PASSWORD, valueFrom: {secretKeyRef: {name: veecode-runtime-secrets, key: PG_PASSWORD}}}
+      - {name: PG_DATABASE, valueFrom: {secretKeyRef: {name: veecode-runtime-secrets, key: PG_DATABASE}}}
+    # -- Additional volume mounts appended after the system mounts
+    # (dynamic-plugins-root, npmrc, registry-auth, npmcacache, extensions-catalog, temp).
+    extraVolumeMounts:
+      - {name: devportal-data, mountPath: /devportal-data}
+      - {name: devportal-init, mountPath: /devportal-init}
+      - {name: backstage-app-config, mountPath: /opt/app-root/src/app-config-from-configmap.yaml, subPath: app-config.yaml, readOnly: true}
+    # -- Resource requests and limits.
+    resources:
+      requests:
+        cpu: 250m
+        memory: 256Mi
+      limits:
+        cpu: 1000m
+        memory: 2.5Gi
+        ephemeral-storage: 5Gi
+    # -- Security context for the init container.
+    # @default -- Same as containerSecurityContext
+    securityContext: {}
+# -- Catalog index configuration for automatic plugin discovery.
+catalogIndex:
+  image:
+    registry: "quay.io"
+    repository: "veecode/plugin-catalog-index"
+    tag: "4.0.0-rc.1"
+    digest: "sha256:97d556e5a6d1c6f978fe38d3dde978edd17f5ba344ea1130c1ac05c887e89251"
+  # -- Extra catalog index images for additional plugin discovery in the Extensions UI.
+  # Each item must include `registry`, `repository`, and `tag` fields; `name` and `digest` are optional.
+  # Only catalog entities are extracted from extra images (no `dynamic-plugins.default.yaml` handling).
+  # @default -- `[]`
+  extraImages: []
+  # - name: community
+  #   registry: ghcr.io
+  #   repository: redhat-developer/rhdh-plugin-export-overlays/plugin-catalog-index
+  #   tag: "2.1"
+  #   digest: ""
+  # - registry: my-registry.example.com
+  #   repository: my-org/my-rhdh-internal-plugin-catalog
+  #   tag: "1.2.3"
+  #   digest: ""
+# ── Deployment / Pod ────────────────────────────────────────
+
+# -- Number of desired pods.
+replicaCount: 1
+# -- Number of old ReplicaSets to retain.
+revisionHistoryLimit: 10
+# -- Deployment update strategy.
+strategy: {}
+# -- Kubernetes workload controller for Backstage pod.
+workload:
+  # -- Workload kind: Deployment (default) or StatefulSet.
+  kind: "Deployment"
+  statefulSet:
+    # -- service name for the StatefulSet. Defaults to headless when empty.
+    # Service ({fullname}-headless) must match an existing service.
+    serviceName: ""
+    # -- Pod management policy for the StatefulSet.
+    podManagementPolicy: ""
+    # -- StatefulSet update strategy.
+    updateStrategy: {}
+    # -- Optional PVC retention policy for the StatefulSet.
+    persistentVolumeClaimRetentionPolicy: {}
+    # -- Extra volumeClaimTemplates appended after the chart-managed dynamic-plugins-root claim (when type=statefulSetPVC).
+    extraVolumeClaimTemplates: []
+    # -- Annotations on the StatefulSet resource.
+    annotations: {}
+# -- ServiceAccount configuration.
+serviceAccount:
+  create: true # 1.1.3: upstream.serviceAccount.create true (o RBAC do Kubernetes depende dela)
+  automount: true
+  # -- Additional labels for the ServiceAccount.
+  labels: {}
+  annotations: {}
+  # -- The name of the service account to use. If not set and create is true, a name is generated using the fullname template.
+  name: ""
+# -- Annotations to add to the pod.
+podAnnotations: {}
+# -- Labels to add to the pod.
+podLabels: {}
+# -- Pod-level security context.
+podSecurityContext: {}
+# -- Security context for the main RHDH container (not the Lightspeed Core sidecar or init containers).
+containerSecurityContext:
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+  runAsNonRoot: true
+  seccompProfile:
+    type: "RuntimeDefault"
+# -- Resource requests and limits for the main RHDH container.
+resources:
+  requests:
+    cpu: 250m
+    memory: 1Gi
+  limits:
+    cpu: 1000m
+    memory: 2.5Gi
+    ephemeral-storage: 5Gi
+# -- Startup probe configuration. Gives the application time to start before liveness/readiness probes kick in.
+startupProbe:
+  httpGet:
+    path: "/.backstage/health/v1/liveness"
+    port: "backend"
+    scheme: "HTTP"
+  initialDelaySeconds: 30
+  timeoutSeconds: 4
+  periodSeconds: 20
+  successThreshold: 1
+  failureThreshold: 3
+# -- Readiness probe configuration.
+readinessProbe:
+  httpGet:
+    path: "/.backstage/health/v1/readiness"
+    port: "backend"
+    scheme: "HTTP"
+  periodSeconds: 10
+  successThreshold: 2
+  failureThreshold: 3
+  timeoutSeconds: 4
+# -- Liveness probe configuration.
+livenessProbe:
+  httpGet:
+    path: "/.backstage/health/v1/liveness"
+    port: "backend"
+    scheme: "HTTP"
+  periodSeconds: 10
+  successThreshold: 1
+  failureThreshold: 3
+  timeoutSeconds: 4
+# -- Additional volumes to add to the pod. These are ADDED to system-required volumes
+# (dynamic-plugins-root, temp, npmcacache, etc.), never replacing them.
+extraVolumes:
+  - name: devportal-data
+    emptyDir: {}
+  - name: devportal-init
+    emptyDir: {}
+# -- Additional volume mounts to add to the main container. These are ADDED to
+# system-required mounts, never replacing them.
+extraVolumeMounts:
+  - name: devportal-data
+    mountPath: /devportal-data
+# -- Additional sidecar containers. These are ADDED to system containers
+# (e.g. Lightspeed Core sidecar), never replacing them.
+extraContainers: []
+# -- Init containers to run BEFORE the system init containers
+# (e.g. inject auth credentials before install-dynamic-plugins runs).
+preInitContainers: []
+# -- Additional init containers. These are ADDED after system init containers
+# (install-dynamic-plugins), never replacing them.
+extraInitContainers: []
+# -- Node labels for pod assignment.
+nodeSelector: {}
+# -- Tolerations for pod assignment.
+tolerations: []
+# -- Affinity rules for pod assignment.
+affinity: {}
+# -- Topology spread constraints for pod scheduling.
+topologySpreadConstraints: []
+# -- Host aliases for /etc/hosts entries.
+hostAliases: []
+# -- Priority class name for pod scheduling.
+# Ref: https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/
+priorityClassName: ""
+# -- Duration in seconds the pod needs to terminate gracefully before being force killed.
+# Ref: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination
+# @default -- `nil`
+terminationGracePeriodSeconds:
+# -- Lifecycle hooks for the main RHDH container.
+# Ref: https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/
+lifecycleHooks: {}
+# lifecycleHooks:
+#   preStop:
+#     exec:
+#       command: ["/bin/sh", "-c", "sleep 10"]
+
+# -- Annotations for the Deployment resource (not the pod).
+deploymentAnnotations: {}
+# ── Autoscaling & availability ──────────────────────────────
+
+# -- Horizontal Pod Autoscaler configuration.
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 3
+  targetCPUUtilizationPercentage: 80
+  # targetMemoryUtilizationPercentage: 80
+# -- Pod Disruption Budget configuration.
+podDisruptionBudget:
+  create: false
+  minAvailable: ""
+  maxUnavailable: 1
+# ── Networking ──────────────────────────────────────────────
+
+# -- Custom hostname. Overrides openshift.clusterRouterBase for URL generation.
+host: ""
+# -- Service configuration.
+service:
+  type: "ClusterIP"
+  port: 7007
+  # -- Additional service ports.
+  extraPorts:
+    - name: "http-metrics"
+      port: 9464
+      targetPort: 9464
+  annotations: {}
+  # -- Node port for NodePort/LoadBalancer service types (range 30000-32767).
+  nodePort: ""
+  sessionAffinity: ""
+  clusterIP: ""
+  loadBalancerIP: ""
+  loadBalancerSourceRanges: []
+  externalTrafficPolicy: ""
+  # -- IP family policy for dual-stack networking.
+  ipFamilyPolicy: ""
+  # -- IP families for dual-stack networking.
+  ipFamilies: []
+# -- Kubernetes Ingress configuration.
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  # -- Ingress hosts. Each path may set option `port` (backend service port).
+  # Defaults to `service.port` when omitted (e.g. use `4180` for an oauth2-proxy sidecar).
+  hosts:
+    - host: "{{ .Values.host }}"
+      paths:
+        - path: "/"
+          pathType: "Prefix"
+          # port: 4180
+  tls: []
+# -- Gateway API HTTPRoute configuration.
+httpRoute:
+  enabled: false
+  # -- Additional labels for the HTTPRoute resource.
+  labels: {}
+  annotations: {}
+  parentRefs: []
+  hostnames: []
+  # -- HTTPRoute rules. Each rule may set option `port` (backend service port).
+  # Defaults to `service.port` when omitted.
+  rules: []
+# --- Padrões do 1.1.3 que o charts/rhdh tem diferentes.
+openshift:
+  # -- Cluster router base domain used to auto-generate the hostname.
+  clusterRouterBase: "apps.example.com"
+  # -- OpenShift Route configuration.
+  route:
+    annotations: {}
+    enabled: false # 1.1.3: route.enabled false
+    host: "{{ .Values.host }}"
+    path: "/"
+    wildcardPolicy: "None"
+    targetPort: "http-backend"
+    tls:
+      enabled: true
+      termination: "edge"
+      certificate: ""
+      key: ""
+      caCertificate: ""
+      destinationCACertificate: ""
+      insecureEdgeTerminationPolicy: "Redirect"
+# ── Database ────────────────────────────────────────────────
+
+# -- Built-in PostgreSQL database (bitnami subchart).
+postgresql:
+  enabled: false # 1.1.3: banco externo, credenciais no Secret veecode-runtime-secrets
+  postgresqlDataDir: "/var/lib/pgsql/data/userdata"
+  serviceBindings:
+    enabled: true
+  image:
+    registry: "quay.io"
+    repository: "fedora/postgresql-18"
+    tag: "latest"
+    digest: ""
+  auth:
+    secretKeys:
+      adminPasswordKey: "postgres-password"
+      userPasswordKey: "password"
+  # Banco embutido com Secret próprio (postgresql.auth.existingSecret). O charts/rhdh 3.4.23 põe aqui os helpers
+  # rhdh.postgresql.secretName e adminPasswordKey, que o subchart renderiza no escopo dele, onde .Values.postgresql
+  # não existe: o nome cai sempre em <release>-postgresql e o 18 não sobe. No escopo do subchart os valores
+  # estão em .Values.auth. Sem existingSecret e sem secretKeys o resultado é o mesmo do charts/rhdh.
+  # É uma lista: quem põe outra variável (por exemplo POSTGRESQL_MAX_CONNECTIONS) repete esta entrada.
+  primary:
+    # The bitnami subchart ships its own NP, but it defaults to allow-all egress
+    # and unrestricted ingress on 5432. We disable it and provide tighter
+    # replacements in templates/network-policies.yaml.
+    networkPolicy:
+      enabled: false
+    podSecurityContext:
+      enabled: false
+    containerSecurityContext:
+      enabled: false
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+          - ALL
+    resources:
+      requests:
+        cpu: 250m
+        memory: 256Mi
+      limits:
+        cpu: 250m
+        memory: 1024Mi
+        ephemeral-storage: 20Mi
+    persistence:
+      enabled: true
+      size: 1Gi
+      mountPath: "/var/lib/pgsql/data"
+    extraEnvVars:
+      - name: POSTGRESQL_ADMIN_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: '{{ .Values.auth.existingSecret | default (printf "%s-postgresql" .Release.Name) }}'
+            key: '{{ (.Values.auth.secretKeys).adminPasswordKey | default "postgres-password" }}'
+  readReplicas:
+    # Same rationale as primary.networkPolicy above; our own read-replica NPs
+    # in templates/network-policies.yaml are tighter.
+    networkPolicy:
+      enabled: false
+# -- External database connection. Used when postgresql.enabled is false.
+# See docs/external-db.md for TLS setup and privilege requirements.
+# When both postgresql.enabled and externalDatabase.host are false/empty,
+# the chart renders no database env vars (BYO configuration via extraEnv or appConfig).
+externalDatabase:
+  # -- External database hostname.
+  host: ""
+  # -- External database port.
+  port: 5432
+  # -- External database user.
+  user: "postgres"
+  # -- Reference to an existing Secret containing the database password.
+  existingSecretRef:
+    # -- Name of the existing Secret.
+    name: ""
+    # -- Key within the Secret that holds the password.
+    key: "password"
+# ── Observability ───────────────────────────────────────────
+
+# -- Prometheus metrics configuration.
+metrics:
+  serviceMonitor:
+    enabled: false
+    path: "/metrics"
+    port: "http-metrics"
+    interval: ""
+    labels: {}
+    annotations: {}
+# ── Built-in features ──────────────────────────────────────
+
+# -- Built-in Intelligent Assistant feature configuration.
+intelligentAssistant:
+  enabled: false # 1.1.3: global.lightspeed.enabled false
+  # -- Intelligent Assistant dynamic plugin packages.
+  plugins:
+    - package: 'ref://red-hat-developer-hub-backstage-plugin-intelligent-assistant'
+      enabled: true
+    - package: 'ref://red-hat-developer-hub-backstage-plugin-intelligent-assistant-backend'
+      enabled: true
+  # -- Configuration files mounted into the sidecar.
+  # By default, the chart creates ConfigMaps from bundled source files.
+  # Set existingConfigMap to use a pre-existing ConfigMap instead.
+  config:
+    # -- Lightspeed Core service configuration (lightspeed-stack.yaml).
+    stack:
+      # -- Use an existing ConfigMap instead of the bundled default.
+      # @default -- Created from bundled lightspeed-stack.yaml
+      existingConfigMap:
+        # -- Name of the existing ConfigMap.
+        name: ""
+        # -- Key within the ConfigMap that holds the file content. Defaults to the bundled filename (lightspeed-stack.yaml) if not set.
+        key: ""
+    # -- Python profile with prompt templates (rhdh-profile.py).
+    profile:
+      # -- Use an existing ConfigMap instead of the bundled default.
+      # @default -- Created from bundled rhdh-profile.py
+      existingConfigMap:
+        # -- Name of the existing ConfigMap.
+        name: ""
+        # -- Key within the ConfigMap that holds the file content. Defaults to the bundled filename (rhdh-profile.py) if not set.
+        key: ""
+  # -- Name of an existing Secret that supplies credentials and settings to the lightspeed-core container.
+  # Configure the provider itself in lightspeed-stack.yaml. If empty, no Secret is loaded.
+  # Expected keys (all optional; include only keys used by the configured provider):
+  #   VLLM_URL, VLLM_API_KEY, VLLM_MAX_TOKENS, VLLM_TLS_VERIFY,
+  #   OPENAI_API_KEY,
+  #   VERTEX_AI_PROJECT, VERTEX_AI_LOCATION, GOOGLE_APPLICATION_CREDENTIALS,
+  #   ENABLE_VALIDATION, VALIDATION_PROVIDER, VALIDATION_MODEL_NAME
+  # Set ENABLE_VALIDATION to question_validity to enable validation.
+  # GOOGLE_APPLICATION_CREDENTIALS must be a path to a credentials file mounted in the sidecar.
+  # See files/intelligent-assistant/secret.example.yaml for a reference template.
+  existingSecret: ""
+  # -- Writable scratch volume for the sidecar (/tmp).
+  runtimeVolume:
+    # -- Volume type: "emptyDir" or "persistentVolumeClaim".
+    type: "emptyDir"
+    emptyDir: {}
+    persistentVolumeClaim: {}
+  # -- Lightspeed Core sidecar container.
+  core:
+    image:
+      registry: "quay.io"
+      repository: "lightspeed-core/lightspeed-stack"
+      tag: "0.7.4"
+      digest: ""
+    imagePullPolicy: "IfNotPresent"
+    # -- Override the container's default command. Leave empty to use the image entrypoint.
+    commandOverride: []
+    # -- Override the container's default args. Leave empty to use the chart defaults.
+    argsOverride: []
+    # -- Extra arguments appended after the default arguments. Ignored when argsOverride is set.
+    extraArgs: []
+    extraEnv: []
+    extraVolumeMounts: []
+    resources:
+      requests:
+        cpu: 100m
+        memory: 512Mi
+      limits:
+        cpu: 1000m
+        memory: 2Gi
+    securityContext:
+      readOnlyRootFilesystem: true
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+          - ALL
+      runAsNonRoot: true
+      seccompProfile:
+        type: "RuntimeDefault"
+  # -- OKP (Offline Knowledge Portal) configuration.
+  # Deploys an OKP instance for RHDH documentation retrieval when explicitly enabled.
+  # The image is large and can significantly increase initial installation time.
+  okp:
+    # -- Enable OKP-backed RHDH documentation retrieval. Disabled by default on all platforms.
+    enabled: false
+    image:
+      registry: "registry.redhat.io"
+      repository: "offline-knowledge-portal/rhokp-rhel9"
+      tag: "1.3.4-1796335113"
+      digest: ""
+      pullPolicy: "IfNotPresent"
+    # -- Sentence Transformers model ID used by Lightspeed Core for query embeddings. Must match the model used to index OKP content.
+    embeddingModel: "ibm-granite/granite-embedding-small-english-r2"
+    replicaCount: 1
+    solr:
+      memory: "1g"
+      hostBind: "0.0.0.0"
+    httpd:
+      serverName: "localhost"
+      compressed: "true"
+      encrypt: "false"
+    resources:
+      requests:
+        cpu: "200m"
+        memory: "2Gi"
+      limits:
+        cpu: "2"
+        memory: "4Gi"
+    service:
+      type: ClusterIP
+    # -- Image pull secrets for the OKP container image.
+    # Required on vanilla Kubernetes to authenticate with registry.redhat.io.
+    # Not needed on OpenShift where the cluster-wide pull secret covers Red Hat registries.
+    # @default -- `[]`
+    imagePullSecrets: []
+    # imagePullSecrets:
+    #   - "my-rh-registry-secret"
+    # -- Pod scheduling: affinity rules for the OKP pod.
+    affinity: {}
+    # -- Pod scheduling: node selector for the OKP pod.
+    nodeSelector: {}
+    # -- Pod scheduling: tolerations for the OKP pod.
+    tolerations: []
+    # -- Pod scheduling: topology spread constraints for the OKP pod.
+    topologySpreadConstraints: []
+    # -- Readiness probe configuration for the OKP container.
+    readinessProbe:
+      initialDelaySeconds: 10
+      periodSeconds: 10
+    # -- Liveness probe configuration for the OKP container.
+    livenessProbe:
+      initialDelaySeconds: 30
+      periodSeconds: 30
+    route:
+      enabled: true
+      tls:
+        termination: edge
+        insecureEdgeTerminationPolicy: Redirect
+    ingress:
+      enabled: true
+      host: ""
+      className: ""
+      annotations: {}
+      tls:
+        enabled: false
+        secretName: ""
+    # -- OKP container security context. readOnlyRootFilesystem is not set because
+    # Solr (Lucene) writes a lock file into its pre-built index directory at runtime.
+    securityContext:
+      allowPrivilegeEscalation: false
+      runAsNonRoot: true
+      capabilities:
+        drop:
+          - ALL
+      seccompProfile:
+        type: "RuntimeDefault"
+# -- Orchestrator (Serverless workflows) configuration.
+orchestrator:
+  enabled: false
+  serverlessLogicOperator:
+    enabled: true
+  serverlessOperator:
+    enabled: true
+  sonataflowPlatform:
+    monitoring:
+      enabled: true
+    eventing:
+      broker:
+        name: ""
+        namespace: ""
+    resources:
+      requests:
+        memory: "64Mi"
+        cpu: "250m"
+      limits:
+        memory: "1Gi"
+        cpu: "500m"
+    # -- External database connection. Used when postgresql.enabled is false.
+    externalDB:
+      # -- Name of a Secret containing POSTGRES_HOST, POSTGRES_PORT, POSTGRES_USER, POSTGRES_PASSWORD keys.
+      existingSecret: ""
+      # -- Database name to connect to for the CREATE DATABASE command.
+      name: ""
+      # -- Database host (used in JDBC URLs).
+      host: ""
+      # -- Database port (used in JDBC URLs).
+      port: ""
+    # -- Database creation Job configuration.
+    dbCreationJob:
+      backoffLimit: 2
+      ttlSecondsAfterFinished:
+      activeDeadlineSeconds: 120
+      # -- Container image for the create-db Job.
+      image:
+        registry: "{{ .Values.postgresql.image.registry }}"
+        repository: "{{ .Values.postgresql.image.repository }}"
+        tag: "{{ .Values.postgresql.image.tag }}"
+        digest: "{{ .Values.postgresql.image.digest }}"
+    # -- SonataFlow Data Index service configuration.
+    dataIndex:
+      # -- Override the Data Index container image. If empty, the operator default is used.
+      image:
+        registry: ""
+        repository: ""
+        tag: ""
+        digest: ""
+    # -- SonataFlow Job Service configuration.
+    jobService:
+      # -- Override the Job Service container image. If empty, the operator default is used.
+      image:
+        registry: ""
+        repository: ""
+        tag: ""
+        digest: ""
+  plugins:
+    - package: 'ref://red-hat-developer-hub-backstage-plugin-orchestrator-backend'
+      enabled: true
+    - package: 'ref://red-hat-developer-hub-backstage-plugin-orchestrator-form-widgets'
+      enabled: true
+    - package: 'ref://red-hat-developer-hub-backstage-plugin-orchestrator'
+      enabled: true
+    - package: 'ref://red-hat-developer-hub-backstage-plugin-scaffolder-backend-module-orchestrator'
+      enabled: true
+# ── Testing ─────────────────────────────────────────────────
+
+# -- Test pod configuration for `helm test`.
+test:
+  enabled: true
+  image:
+    registry: "quay.io"
+    repository: "curl/curl"
+    tag: "8.22.0"
+    digest: ""
+    pullPolicy: "IfNotPresent"
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: ["ALL"]
+# RBAC de leitura do plugin Kubernetes (no 1.1.3, templates/kubernetes-plugin-rbac.yaml); aqui pelo extraDeploy.
+kubernetesPlugin:
+  rbac:
+    enabled: true
+    serviceAccountName: ""
+    namespaceQualifiedName: false

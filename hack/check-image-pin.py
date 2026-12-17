@@ -37,11 +37,11 @@ def fetch(request, attempts=3):
             time.sleep(5 * attempt)
     sys.exit(f"::error::registry unreachable after {attempts} attempts: {error}")
 
-chart_dir = sys.argv[1] if len(sys.argv) > 1 else "charts/backstage"
+chart_dir = sys.argv[1] if len(sys.argv) > 1 else "charts/rhdh"
 with open(f"{chart_dir}/Chart.yaml") as f:
     chart = yaml.safe_load(f)
 with open(f"{chart_dir}/values.yaml") as f:
-    image = yaml.safe_load(f)["upstream"]["backstage"]["image"]
+    image = yaml.safe_load(f)["image"]
 
 registry, repo = image["registry"], image["repository"]
 tag, digest = str(image["tag"]), image.get("digest") or ""

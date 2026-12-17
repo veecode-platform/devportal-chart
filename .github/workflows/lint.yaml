@@ -38,15 +38,15 @@ jobs:
       - name: Check that the chart installs the image it announces
         run: |
           python -m pip install --quiet pyyaml
-          python hack/check-image-pin.py charts/backstage
+          python hack/check-image-pin.py charts/rhdh
 
       - name: Check that the pinned catalog index stays available
         run: python hack/catalog-index-pin.py check
 
-      - name: Test the catalog index pin and its schema guard
+      - name: Test the catalog index pin
         run: |
           helm repo add bitnami https://charts.bitnami.com/bitnami
-          helm dependency build charts/backstage
+          helm dependency build charts/rhdh
           python hack/test-catalog-index-pin.py
 
       - name: Set up chart-testing

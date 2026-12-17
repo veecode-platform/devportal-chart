@@ -1,5 +1,9 @@
 # Catalog Index Configuration
 
+> **4.x line.** The key is `catalogIndex.image`, at the root, with `registry`, `repository`, `tag` and `digest`; the digest
+> wins over the tag. To move a deployment to another index, set `digest`, or set `digest: ""` and another `tag`. The
+> sections below describe the 3.x chart and its `global.catalogIndex.image`.
+
 The `backstage` Helm chart supports loading default plugin configurations from an OCI container image (catalog index). For general information about how the catalog index works, see [Using a Catalog Index Image for Default Plugin Configurations](https://github.com/redhat-developer/rhdh/blob/main/docs/dynamic-plugins/installing-plugins.md#using-a-catalog-index-image-for-default-plugin-configurations).
 
 By default, the `backstage` chart configures the catalog index image using `global.catalogIndex.image` with `registry`, `repository`, and `tag` fields. You can override these values in your values file to use a different version or a mirrored image:

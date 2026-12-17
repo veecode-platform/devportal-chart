@@ -1,5 +1,10 @@
 # Upstream drift manifest
 
+> **4.x line.** The product chart is `charts/rhdh`, from Red Hat's `charts/rhdh` 3.4.23 at commit
+> `f284e128f771e665b55dc7e80148a07cbd983c49` (branch `release-2.1`). What differs: `Chart.yaml` (identity and lineage),
+> `values.yaml` (default values only), `files/veecode/` (logos and the guest sign-in config) and a notice at the top of
+> the README. No template changes. The rest of this page describes the 3.x chart, `charts/backstage`, which stays on `main`.
+
 This repository is a VeeCode fork of
 [redhat-developer/rhdh-chart](https://github.com/redhat-developer/rhdh-chart)
 for the VeeCode DevPortal product. The product chart is the upstream-shaped

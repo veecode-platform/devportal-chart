@@ -1,0 +1,54 @@
+apiVersion: v2
+name: devportal
+type: application
+version: 4.0.0-rc.1
+appVersion: 4.0.0-rc.1
+annotations:
+  artifacthub.io/category: integration-delivery
+  artifacthub.io/license: Apache-2.0
+  artifacthub.io/links: |
+    - name: support
+      url: https://github.com/veecode-platform/devportal-chart/issues
+    - name: Chart Source
+      url: https://github.com/veecode-platform/devportal-chart
+  charts.openshift.io/archs: x86_64
+  charts.openshift.io/supportedOpenShiftVersions: '>=4.18'
+  veecode.dev/upstream-chart-name: redhat-developer-hub
+  veecode.dev/upstream-chart-version: 3.4.23
+  veecode.dev/upstream-repository: https://github.com/redhat-developer/rhdh-chart
+  veecode.dev/upstream-ref: release-2.1
+  veecode.dev/upstream-commit: f284e128f771e665b55dc7e80148a07cbd983c49
+description: |
+  A Helm chart for deploying VeeCode DevPortal on the Red Hat Developer Hub 2.1 chart (charts/rhdh), changing only default values.
+dependencies:
+  - name: common
+    repository: https://charts.bitnami.com/bitnami
+    tags:
+      - bitnami-common
+    version: "2.41.0"
+  # Pinned to 16.2.x: starting with 16.3.0, the bitnami common library
+  # rejects non-bitnami images unless global.security.allowInsecureImages
+  # is set, which might be confusing for users. Since this chart ships a
+  # Fedora-based PostgreSQL image, we stay on the last version without
+  # that check. See https://github.com/bitnami/charts/issues/30850
+  - name: postgresql
+    repository: oci://registry-1.docker.io/bitnamicharts
+    version: "16.2.5"
+    condition: postgresql.enabled
+keywords:
+  - backstage
+  - idp
+  - developer-hub
+  - redhat-developer-hub
+  - redhat
+kubeVersion: ">= 1.31.0-0"
+maintainers:
+  - name: Red Hat
+    url: https://redhat.com
+home: https://docs.platform.vee.codes
+sources:
+  - https://github.com/redhat-developer/rhdh-chart/tree/main/charts/rhdh
+  - https://github.com/redhat-developer/rhdh
+  - https://github.com/redhat-developer/rhdh-plugins
+  - https://github.com/redhat-developer/rhdh-plugin-export-overlays
+icon: https://veecode-platform.github.io/support/logos/logo.svg

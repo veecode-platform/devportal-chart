@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
-"""Tests hack/catalog-index-pin.py against a local registry that answers like quay.io, and
-the two values schema guards on global.catalogIndex.image: the forward guard rejects a tag
-that is not a digest on a digest repository, and the reverse guard rejects a digest tag on
-any other repository. The documented mirror form must still render.
+"""Tests hack/catalog-index-pin.py against a local registry that answers like quay.io.
 
-Run it from the repository root with the chart dependencies built (helm dependency build
-charts/backstage): python hack/test-catalog-index-pin.py
+Run it from the repository root: python hack/test-catalog-index-pin.py
 """
 import http.server
 import json
@@ -22,7 +18,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "hack/catalog-index-pin.py"
-CHART = ROOT / "charts/backstage"
+CHART = ROOT / "charts/rhdh"
 REPOSITORY = "veecode/plugin-catalog-index"
 CURRENT, OLDER = "a" * 64, "b" * 64
 ANCHOR = "bs_1.54.9_20261015T134717"
@@ -72,20 +68,20 @@ class Registry:
         self.server.server_close()
 
 
-def values(repository, tag):
-    return f"""global:
-  catalogIndex:
-    image:
-      registry: quay.io
-      # A comment above the repository stays.
-      repository: {repository}
-      # A comment between the keys stays.
-      tag: "{tag}"
-    extraImages: []
-upstream:
-  backstage:
-    image:
-      tag: "3.0.3"
+def values(tag, digest=""):
+    return f"""image:
+  registry: docker.io
+  tag: "4.0.0-rc.1"
+  digest: "sha256:{OLDER}"
+catalogIndex:
+  image:
+    registry: "quay.io"
+    # A comment above the repository stays.
+    repository: "{REPOSITORY}"
+    tag: "{tag}"
+    # A comment between the keys stays.
+    digest: "{digest and 'sha256:' + digest}"
+  extraImages: []
 """
 
 
@@ -95,6 +91,7 @@ class CatalogIndexPinTest(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.chart_dir = directory.name
         self.values = Path(directory.name) / "values.yaml"
+        (Path(directory.name) / "Chart.yaml").write_text("version: 4.0.0-rc.1\n")
 
     def run_script(self, registry_tags, command, *args, served=None, page_size=2, content=None):
         registry = Registry(registry_tags, served, page_size)
@@ -106,110 +103,69 @@ class CatalogIndexPinTest(unittest.TestCase):
             env={**os.environ, "CATALOG_INDEX_REGISTRY_URL": registry.url},
             capture_output=True, text=True)
 
-    def test_pin_rewrites_only_repository_and_tag(self):
+    def test_pin_takes_the_chart_version_and_rewrites_only_tag_and_digest(self):
         result = self.run_script(
-            {"bs_1.54.9": CURRENT, "bs_1.54.9-m22n1": OLDER, ANCHOR: CURRENT}, "pin",
-            content=values(REPOSITORY, "bs_1.54.9"))
+            {"bs_1.54.9": OLDER, "bs_1.54.9-4.0.0-rc.1": CURRENT, "4.0.0-rc.1": CURRENT}, "pin",
+            content=values("old"))
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(self.values.read_text(), values(f"{REPOSITORY}@sha256", CURRENT))
-        self.assertIn(f"kept by {ANCHOR}", result.stdout)
+        self.assertEqual(self.values.read_text(), values("4.0.0-rc.1", CURRENT))
+        self.assertIn("kept by 4.0.0-rc.1", result.stdout)
 
     def test_pin_twice_changes_nothing(self):
-        tags = {"bs_1.54.9": CURRENT, ANCHOR: CURRENT}
-        self.run_script(tags, "pin", content=values(REPOSITORY, "bs_1.54.9"))
+        self.run_script({"4.0.0-rc.1": CURRENT}, "pin", content=values("old"))
         pinned = self.values.read_text()
-        result = self.run_script(tags, "pin")
+        result = self.run_script({"4.0.0-rc.1": CURRENT}, "pin")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(self.values.read_text(), pinned)
         self.assertIn("already pins", result.stdout)
 
-    def test_pin_refuses_a_digest_that_only_the_moving_tag_holds(self):
-        before = values(REPOSITORY, "bs_1.54.9")
+    def test_pin_refuses_a_digest_that_only_a_moving_tag_holds(self):
+        before = values("old")
         result = self.run_script(
-            {"bs_1.54.9": CURRENT, "bs_1.54.9-m22n1": CURRENT}, "pin", content=before)
+            {"bs_1.54.9": CURRENT, "latest": CURRENT}, "pin", "bs_1.54.9", content=before)
         self.assertEqual(result.returncode, 1)
-        self.assertIn("no bs_<version>_<timestamp> tag points at it", result.stdout)
+        self.assertIn("no fixed tag points at it", result.stdout)
         self.assertEqual(self.values.read_text(), before)
 
-    def test_pin_finds_a_timestamped_tag_of_a_prerelease_line_on_a_later_page(self):
-        tags = {"bs_1.54.9": CURRENT, ANCHOR: CURRENT, "latest": OLDER, "bs_1.54.0-next.0": OLDER,
-                "bs_1.54.0-next.0_20260820T172518": OLDER}
-        result = self.run_script(tags, "pin", "bs_1.54.0-next.0", content=values(REPOSITORY, "bs_1.54.0-next.0"))
+    def test_pin_finds_a_timestamped_tag_on_a_later_page(self):
+        result = self.run_script(
+            {"bs_1.54.9": CURRENT, "latest": OLDER, "4.0.0-rc.1": OLDER, ANCHOR: CURRENT},
+            "pin", "bs_1.54.9", content=values("old"))
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(self.values.read_text(), values(f"{REPOSITORY}@sha256", OLDER))
+        self.assertEqual(self.values.read_text(), values("bs_1.54.9", CURRENT))
 
     def test_the_shipped_values_are_what_pin_writes(self):
         shipped = (CHART / "values.yaml").read_text()
-        digest = yaml.safe_load(shipped)["global"]["catalogIndex"]["image"]["tag"]
+        image = yaml.safe_load(shipped)["catalogIndex"]["image"]
         result = self.run_script(
-            {"bs_1.54.9": digest, ANCHOR: digest}, "pin", content=shipped)
+            {image["tag"]: image["digest"].removeprefix("sha256:")}, "pin", image["tag"], content=shipped)
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(self.values.read_text(), shipped)
 
-    def test_check_passes_for_a_served_digest_that_a_timestamped_tag_holds(self):
-        result = self.run_script(
-            {"bs_1.54.9": CURRENT, ANCHOR: CURRENT}, "check",
-            content=values(f"{REPOSITORY}@sha256", CURRENT))
-        self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn(f"kept by {ANCHOR}", result.stdout)
+    def test_check_passes_for_a_served_digest_that_a_fixed_tag_holds(self):
+        for name in ["4.0.0-rc.1", "4.0.0", ANCHOR]:
+            with self.subTest(name=name):
+                result = self.run_script({"bs_1.54.9": OLDER, name: CURRENT}, "check", content=values(name, CURRENT))
+                self.assertEqual(result.returncode, 0, result.stdout)
+                self.assertIn(f"kept by {name}", result.stdout)
 
     def test_check_fails_when_the_index_is_not_pinned_by_digest(self):
-        for repository, tag in [(REPOSITORY, "bs_1.54.9"), (f"{REPOSITORY}@sha256", ANCHOR)]:
-            with self.subTest(repository=repository, tag=tag):
-                result = self.run_script(
-                    {"bs_1.54.9": CURRENT, ANCHOR: CURRENT}, "check", content=values(repository, tag))
-                self.assertEqual(result.returncode, 1)
-                self.assertIn("is not pinned by digest", result.stdout)
+        result = self.run_script({"4.0.0-rc.1": CURRENT}, "check", content=values("4.0.0-rc.1"))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("is not pinned by digest", result.stdout)
 
     def test_check_fails_when_the_registry_does_not_serve_the_digest(self):
         result = self.run_script(
-            {"bs_1.54.9": CURRENT, ANCHOR: CURRENT}, "check", served=set(),
-            content=values(f"{REPOSITORY}@sha256", CURRENT))
+            {"4.0.0-rc.1": CURRENT}, "check", served=set(), content=values("4.0.0-rc.1", CURRENT))
         self.assertEqual(result.returncode, 1)
         self.assertIn(f"quay.io does not serve {REPOSITORY}@sha256:{CURRENT}", result.stdout)
 
-    def test_check_fails_when_no_timestamped_tag_points_at_the_digest(self):
+    def test_check_fails_when_no_fixed_tag_points_at_the_digest(self):
         result = self.run_script(
-            {"bs_1.54.9": CURRENT, "bs_1.54.9-m22n1": CURRENT, ANCHOR: OLDER}, "check",
-            content=values(f"{REPOSITORY}@sha256", CURRENT))
+            {"bs_1.54.9": CURRENT, "latest": CURRENT, ANCHOR: OLDER}, "check",
+            content=values("bs_1.54.9", CURRENT))
         self.assertEqual(result.returncode, 1)
-        self.assertIn(f"no bs_<version>_<timestamp> tag points at sha256:{CURRENT}", result.stdout)
-
-
-class SchemaGuardTest(unittest.TestCase):
-    def render(self, **image):
-        sets = [f"--set=global.catalogIndex.image.{key}={value}" for key, value in image.items()]
-        return subprocess.run(["helm", "template", "t", str(CHART), *sets],
-                              capture_output=True, text=True)
-
-    def test_a_tag_on_a_digest_repository_is_rejected(self):
-        result = self.render(tag=ANCHOR)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("^[0-9a-f]{64}$", result.stderr)
-
-    def test_the_tag_form_renders_with_a_repository_without_a_digest(self):
-        result = self.render(repository=REPOSITORY, tag=ANCHOR)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(f"value: quay.io/{REPOSITORY}:{ANCHOR}", result.stdout)
-
-    def test_a_default_digest_tag_on_a_repository_without_a_digest_is_rejected(self):
-        result = self.render(repository=REPOSITORY)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("@sha256$", result.stderr)
-
-    def test_the_mirror_form_renders_the_default_digest_on_a_registry_override(self):
-        shipped = (CHART / "values.yaml").read_text()
-        digest = yaml.safe_load(shipped)["global"]["catalogIndex"]["image"]["tag"]
-        result = self.render(registry="mirror.example.test")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(f"value: mirror.example.test/{REPOSITORY}@sha256:{digest}", result.stdout)
-
-    def test_the_mirror_form_renders_the_default_digest_on_a_digest_repository(self):
-        shipped = (CHART / "values.yaml").read_text()
-        digest = yaml.safe_load(shipped)["global"]["catalogIndex"]["image"]["tag"]
-        result = self.render(repository="mirror/plugin-catalog-index@sha256")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(f"value: quay.io/mirror/plugin-catalog-index@sha256:{digest}", result.stdout)
+        self.assertIn(f"no fixed tag points at sha256:{CURRENT}", result.stdout)
 
 
 if __name__ == "__main__":
