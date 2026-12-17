@@ -5,7 +5,8 @@
 # -- Global parameters shared with bitnami subcharts (postgresql, common).
 # Os padrões do DevPortal sobre o values.yaml do charts/rhdh (release-2.1, f284e12). Fora deles, o nosso
 # chart só tem templates/_veecode.tpl e as poucas edições de template listadas em docs/upstream-drift.md.
-# Os logos padrão (data URI) ficam em files/veecode/logo-*.txt, tirados do app-config.veecode-branding.yaml do 1.1.3.
+# Os logos padrão (data URI) ficam em files/veecode/logo-*.txt, tirados do app-config.veecode-branding.yaml do 1.1.3; o do
+# tema claro, logo-full-light.txt, é o logo-black.svg de https://veecode-platform.github.io/support/logos/.
 # --- Chaves nossas, mantidas no mesmo caminho do chart 1.1.3 (o guia da Red Hat: "If a field you use is not
 # mentioned at all, carry it over as-is"; o schema do charts/rhdh aceita chaves a mais em global e na raiz).
 global:
@@ -24,7 +25,9 @@ global:
     branding:
       title: "VeeCode DevPortal"
       fullLogoWidth: 180
-      fullLogo: "" # data URI; vazio mantém o logo da VeeCode
+      # data URI; vazio mantém o logo da VeeCode: letras pretas no tema claro, brancas no escuro. Um logo aqui vale nos
+      # dois temas. Um logo por tema: appConfig.app.branding.fullLogo.light e .dark.
+      fullLogo: ""
       iconLogo: ""
     support:
       url: "https://github.com/veecode-platform/support/discussions"
@@ -169,7 +172,9 @@ appConfig:
       settings: true
     branding:
       fullLogoWidth: '{{ .Values.global.veecode.branding.fullLogoWidth | default 180 }}'
-      fullLogo: '{{ .Values.global.veecode.branding.fullLogo | default (.Files.Get "files/veecode/logo-full.txt") }}'
+      fullLogo:
+        light: '{{ .Values.global.veecode.branding.fullLogo | default (.Files.Get "files/veecode/logo-full-light.txt") }}'
+        dark: '{{ .Values.global.veecode.branding.fullLogo | default (.Files.Get "files/veecode/logo-full.txt") }}'
       iconLogo: '{{ .Values.global.veecode.branding.iconLogo | default (.Files.Get "files/veecode/logo-icon.txt") }}'
       theme:
         light:
