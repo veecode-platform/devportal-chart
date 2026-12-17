@@ -17,6 +17,8 @@ global:
   defaultStorageClass: ""
   veecode:
     # !!! Convidado = user:default/admin, sem senha. Só para avaliação, como no 1.1.3 (desligado por padrão).
+    # Ligado, também define signInPage: guest, se appConfig.signInPage não existir. Para o convidado ao lado de um
+    # provedor: appConfig.signInPage: [guest, github]. Um signInPage em extraAppConfig precisa vir depois do veecode-auth.
     guestAuth:
       enabled: false
     branding:

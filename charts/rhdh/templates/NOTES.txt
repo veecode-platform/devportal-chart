@@ -10,3 +10,27 @@ To access the application, forward the service port:
   kubectl port-forward svc/{{ include "rhdh.fullname" . }} {{ .Values.service.port }}:{{ .Values.service.port }}
 Then open http://localhost:{{ .Values.service.port }} in your browser.
 {{- end }}
+
+Sign-in:
+{{- if .Values.global.veecode.guestAuth.enabled }}
+  Guest sign-in is ON: anyone who reaches the portal enters as an administrator, without a password.
+  Turn it off with: global.veecode.guestAuth.enabled=false
+{{- else }}
+  No sign-in method comes with the chart. Until you set one, the portal opens but nobody can sign in.
+  To evaluate only, turn on the guest, an administrator without a password:
+    global.veecode.guestAuth.enabled=true
+{{- end }}
+  To use a provider, set it in appConfig and name it in signInPage. Take the secrets from environment variables:
+    appConfig:
+      signInPage: github        # a list shows more than one: [github, oidc]
+      auth:
+        environment: production
+        providers:
+          github:
+            production:
+              clientId: ${GITHUB_CLIENT_ID}
+              clientSecret: ${GITHUB_CLIENT_SECRET}
+              signIn:
+                resolvers:
+                  - resolver: usernameMatchingUserEntityName
+  A change of these values restarts the pod, and it applies only when the new pod is ready.
