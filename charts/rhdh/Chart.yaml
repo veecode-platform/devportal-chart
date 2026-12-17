@@ -1,7 +1,7 @@
 apiVersion: v2
 name: devportal
 type: application
-version: 4.0.0-rc.1
+version: 4.0.0-rc.2
 appVersion: 4.0.0-rc.1
 annotations:
   artifacthub.io/category: integration-delivery
@@ -19,7 +19,7 @@ annotations:
   veecode.dev/upstream-ref: release-2.1
   veecode.dev/upstream-commit: f284e128f771e665b55dc7e80148a07cbd983c49
 description: |
-  A Helm chart for deploying VeeCode DevPortal on the Red Hat Developer Hub 2.1 chart (charts/rhdh), changing only default values.
+  A Helm chart for deploying VeeCode DevPortal on the Red Hat Developer Hub 2.1 chart (charts/rhdh), with the DevPortal defaults.
 dependencies:
   - name: common
     repository: https://charts.bitnami.com/bitnami
