@@ -233,6 +233,11 @@ appConfig:
           config:
             title: Marketplace
       - page:about
+      # Without a title, the sidebar leaves the item out: no RBAC entry while permissions are off (the page answers 404).
+      # If permissions are on and the item is missing (PERMISSION_ENABLED from a Secret), set title: RBAC.
+      - sidebar-item:app/rbac:
+          config:
+            title: '{{ include "veecode.rbacMenuTitle" . }}'
   backend:
     baseUrl: 'https://{{- include "rhdh.hostname" . }}'
     cors:

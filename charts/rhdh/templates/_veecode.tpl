@@ -18,3 +18,16 @@ signInPage: guest
 {}
 {{- end }}
 {{- end -}}
+
+{{/*
+Title of the RBAC sidebar item. The sidebar skips an item without a title, and the RBAC page answers 404 while
+permissions are off. Empty only when the chart can tell that they are off: a PERMISSION_ENABLED in extraEnv or a
+configuration file other than veecode-auth may turn them on, and then the item stays.
+*/}}
+{{- define "veecode.rbacMenuTitle" -}}
+{{- $permission := (.Values.appConfig | default dict).permission | default dict -}}
+{{- $hide := has (toString $permission.enabled) (list "false" "<nil>" "") -}}
+{{- range .Values.extraEnv }}{{ if eq (toString .name) "PERMISSION_ENABLED" }}{{ $hide = false }}{{ end }}{{ end -}}
+{{- range .Values.extraAppConfig }}{{ if ne (toString .configMapRef) "veecode-auth" }}{{ $hide = false }}{{ end }}{{ end -}}
+{{- if not $hide }}RBAC{{ end -}}
+{{- end -}}
