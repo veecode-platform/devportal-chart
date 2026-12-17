@@ -2,7 +2,7 @@ apiVersion: v2
 name: devportal
 type: application
 version: 4.0.0-rc.2
-appVersion: 4.0.0-rc.1
+appVersion: 4.0.0-rc.2
 annotations:
   artifacthub.io/category: integration-delivery
   artifacthub.io/license: Apache-2.0
