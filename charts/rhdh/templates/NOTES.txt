@@ -1,4 +1,4 @@
-Red Hat Developer Hub has been installed.
+VeeCode DevPortal has been installed.
 
 {{- if .Values.openshift.route.enabled }}
 Your application is accessible via OpenShift Route:

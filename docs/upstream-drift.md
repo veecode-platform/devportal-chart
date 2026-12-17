@@ -7,7 +7,7 @@
 >
 > - `templates/_backstage-pod-template.tpl`: one line, the `checksum/veecode-auth` annotation, so that a change of
 >   `global.veecode.guestAuth` restarts the pod.
-> - `templates/NOTES.txt`: the "Sign-in" section at the end.
+> - `templates/NOTES.txt`: the product name in the first line and the "Sign-in" section at the end.
 >
 > The rest of this page describes the 3.x chart, `charts/backstage`, which stays on `main`.
 
