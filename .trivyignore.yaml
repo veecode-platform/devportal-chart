@@ -68,49 +68,37 @@ vulnerabilities:
     expired_at: 2026-12-30
   - id: CVE-2025-66418
     statement: >-
-      urllib3 2.2.2 remains in the 3.0.0 image because python/requirements.in and
-      python/requirements-build.in both pin urllib3==2.2.2, so pip-tools cannot
-      compile the update to 2.6.0 while those pins remain. Update both input pins
-      to 2.6.0 or later. The hatchling and
-      setuptools-scm build-tool pins may also need raising; this was not tested.
-    expired_at: 2026-12-30
+      urllib3 2.4.0 in /opt/techdocs-venv; the Red Hat release-2.1 caps urllib3
+      below 2.5 because python-dateutil builds only with setuptools_scm<8. Remove
+      when the cap is lifted upstream.
+    expired_at: 2027-01-31
   - id: CVE-2025-66471
     statement: >-
-      urllib3 2.2.2 remains in the 3.0.0 image because python/requirements.in and
-      python/requirements-build.in both pin urllib3==2.2.2, so pip-tools cannot
-      compile the update to 2.6.0 while those pins remain. Update both input pins
-      to 2.6.0 or later. The hatchling and
-      setuptools-scm build-tool pins may also need raising; this was not tested.
-    expired_at: 2026-12-30
+      urllib3 2.4.0 in /opt/techdocs-venv; the Red Hat release-2.1 caps urllib3
+      below 2.5 because python-dateutil builds only with setuptools_scm<8. Remove
+      when the cap is lifted upstream.
+    expired_at: 2027-01-31
   - id: CVE-2026-21441
     statement: >-
-      urllib3 2.2.2 remains in the 3.0.0 image because python/requirements.in and
-      python/requirements-build.in both pin urllib3==2.2.2, so pip-tools cannot
-      compile the update to 2.6.3 while those pins remain. Update both input pins
-      to 2.6.3 or later. The hatchling and
-      setuptools-scm build-tool pins may also need raising; this was not tested.
-    expired_at: 2026-12-30
+      urllib3 2.4.0 in /opt/techdocs-venv; the Red Hat release-2.1 caps urllib3
+      below 2.5 because python-dateutil builds only with setuptools_scm<8. Remove
+      when the cap is lifted upstream.
+    expired_at: 2027-01-31
   - id: CVE-2026-44431
     statement: >-
-      urllib3 2.2.2 remains in the 3.0.0 image because python/requirements.in and
-      python/requirements-build.in both pin urllib3==2.2.2, so pip-tools cannot
-      compile the update to 2.7.0 while those pins remain. Update both input pins
-      to 2.7.0 or later. The hatchling and
-      setuptools-scm build-tool pins may also need raising; this was not tested.
-    expired_at: 2026-12-30
+      urllib3 2.4.0 in /opt/techdocs-venv; the Red Hat release-2.1 caps urllib3
+      below 2.5 because python-dateutil builds only with setuptools_scm<8. Remove
+      when the cap is lifted upstream.
+    expired_at: 2027-01-31
   - id: CVE-2026-97687
     statement: >-
-      urllib3 2.2.2 remains in the 3.0.0 image because python/requirements.in and
-      python/requirements-build.in both pin urllib3==2.2.2, so pip-tools cannot
-      compile the update to 2.8.0 while those pins remain. Update both input pins
-      to 2.8.0 or later. The hatchling and
-      setuptools-scm build-tool pins may also need raising; this was not tested.
-    expired_at: 2026-12-30
+      urllib3 2.4.0 in /opt/techdocs-venv; the Red Hat release-2.1 caps urllib3
+      below 2.5 because python-dateutil builds only with setuptools_scm<8. Remove
+      when the cap is lifted upstream.
+    expired_at: 2027-01-31
   - id: CVE-2026-97689
     statement: >-
-      urllib3 2.2.2 remains in the 3.0.0 image because python/requirements.in and
-      python/requirements-build.in both pin urllib3==2.2.2, so pip-tools cannot
-      compile the update to 2.8.0 while those pins remain. Update both input pins
-      to 2.8.0 or later. The hatchling and
-      setuptools-scm build-tool pins may also need raising; this was not tested.
-    expired_at: 2026-12-30
+      urllib3 2.4.0 in /opt/techdocs-venv; the Red Hat release-2.1 caps urllib3
+      below 2.5 because python-dateutil builds only with setuptools_scm<8. Remove
+      when the cap is lifted upstream.
+    expired_at: 2027-01-31
