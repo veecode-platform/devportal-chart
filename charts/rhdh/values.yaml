@@ -154,7 +154,7 @@ image:
   tag: "4.0.0-rc.4"
   pullPolicy: "IfNotPresent"
   # -- Overrides the image tag with an image digest.
-  digest: ""
+  digest: "sha256:7c089b990204e9a187616bcbea72c2c793f4f44b9f15d3e392b714c850c6f70e"
 # -- Secrets for pulling images from private registries (merged with global.imagePullSecrets).
 imagePullSecrets: []
 # Os fragmentos branding, extensions e product do 1.1.3 entram como padrão do appConfig: assim o appConfig de
@@ -428,7 +428,7 @@ catalogIndex:
     registry: "quay.io"
     repository: "veecode/plugin-catalog-index"
     tag: "4.0.0-rc.4"
-    digest: ""
+    digest: "sha256:5054c0e50909d6e0b8f803971481dc55407a69fed270dc9336b548ef2a8e7e7d"
   # -- Extra catalog index images for additional plugin discovery in the Extensions UI.
   # Each item must include `registry`, `repository`, and `tag` fields; `name` and `digest` are optional.
   # Only catalog entities are extracted from extra images (no `dynamic-plugins.default.yaml` handling).
