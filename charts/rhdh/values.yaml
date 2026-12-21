@@ -402,7 +402,14 @@ extraArgs: []
 # (BACKEND_SECRET, DB credentials, etc.) are NOT added automatically.
 envOverride: []
 # -- Extra environment variables appended after the system env vars.
-extraEnv: []
+# A list in your values replaces this one: repeat the entries you need.
+extraEnv:
+  # The image starts global-agent (corporate proxy), which by default replaces the agent of every request and drops the
+  # certificate authority that a client passes. The Kubernetes getsecret module, which takes the token of a cluster from a
+  # Secret, then fails with "unable to verify the first certificate". false keeps the agent that each client brings; the
+  # requests without an agent of their own still go through HTTP(S)_PROXY.
+  - name: GLOBAL_AGENT_FORCE_GLOBAL_AGENT
+    value: "false"
 # -- Override the container envFrom entirely. When set, extraEnvFrom is ignored.
 # Accepts raw Kubernetes envFrom entries (configMapRef, secretRef, prefix).
 envFromOverride: []
