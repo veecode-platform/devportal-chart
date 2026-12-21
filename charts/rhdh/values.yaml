@@ -331,11 +331,7 @@ appConfig:
       runIn: local
     publisher:
       type: local
-  # Learning Paths: the page reads {proxy}/developer-hub/learning-paths; without this endpoint it shows Red Hat's list,
-  # built into the plugin. Our list is files/veecode/learning-paths.json, served from the tag of this chart version in
-  # its public repository, so it goes over 443 (already allowed in the NetworkPolicy) and changes with the chart.
-  # For your own list, point target to an HTTPS address and pathRewrite to the file.
-  # Only takes effect with permission.enabled: true, which the chart leaves off.
+  # RBAC: only takes effect with permission.enabled: true, which the chart leaves off.
   permission:
     rbac:
       # files/veecode/rbac-policy.csv, mounted from the ConfigMap veecode-rbac (extraDeploy, extraVolumes).
@@ -351,6 +347,10 @@ appConfig:
           - {permission: kong.service.read, action: read}
           - {permission: kong.routes.read, action: read}
           - {permission: kong.plugins.read, action: read}
+  # Learning Paths: the page reads {proxy}/developer-hub/learning-paths; without this endpoint it shows Red Hat's list,
+  # built into the plugin. Our list is files/veecode/learning-paths.json, served from the tag of this chart version in
+  # its public repository, so it goes over 443 (already allowed in the NetworkPolicy) and changes with the chart.
+  # For your own list, point target to an HTTPS address and pathRewrite to the file.
   proxy:
     endpoints:
       /developer-hub:
