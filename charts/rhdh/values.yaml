@@ -284,6 +284,17 @@ appConfig:
       runIn: local
     publisher:
       type: local
+  # Learning Paths: the page reads {proxy}/developer-hub/learning-paths; without this endpoint it shows Red Hat's list,
+  # built into the plugin. Our list is files/veecode/learning-paths.json, served from the tag of this chart version in
+  # its public repository, so it goes over 443 (already allowed in the NetworkPolicy) and changes with the chart.
+  # For your own list, point target to an HTTPS address and pathRewrite to the file.
+  proxy:
+    endpoints:
+      /developer-hub:
+        target: 'https://raw.githubusercontent.com/veecode-platform/devportal-chart/chart-v{{ .Chart.Version }}'
+        pathRewrite:
+          '^/api/proxy/developer-hub/learning-paths': /charts/rhdh/files/veecode/learning-paths.json
+        changeOrigin: true
   techRadar:
     url: https://platform.vee.codes/techradar.json
   # Marketplace nosso (D41, P49): escolhas no banco; a lista de plugins vem das entidades que o instalador

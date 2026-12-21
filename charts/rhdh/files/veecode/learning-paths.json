@@ -1,0 +1,5 @@
+[
+  {"label": "Primeiros passos no DevPortal", "description": "O que é o DevPortal, como entrar e onde fica cada coisa: catálogo, documentação, self-service e Marketplace.", "url": "https://docs.platform.vee.codes/devportal/intro", "minutes": 15, "paths": 3},
+  {"label": "Encontrar e instalar plugins", "description": "Como achar um plugin no Marketplace, instalá-lo pela tela e conferir que ele subiu.", "url": "https://docs.platform.vee.codes/devportal/plugins/finding", "minutes": 20, "paths": 4},
+  {"label": "Dar acesso com papéis (RBAC)", "description": "Como criar um papel, dar permissões e atribuí-lo a usuários e grupos.", "url": "https://docs.platform.vee.codes/devportal/rbac/creating-role", "minutes": 25, "paths": 5}
+]
