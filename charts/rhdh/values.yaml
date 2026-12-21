@@ -271,8 +271,17 @@ appConfig:
       - app-root-wrapper:app/global-header
       - translation:app/global-header-translations
       - translation:app/veecode-homepage
-      - translation:app/extensions-translations
+      # Languages offered in Settings. Our plugins have Portuguese; Red Hat's texts stay in English.
+      - api:app/app-language:
+          config:
+            availableLanguages: [en, pt]
       - page:catalog
+      # Out of the menu; the graph stays in the entity page.
+      - page:catalog-graph: false
+      # The address of the 3.x tab, so that saved links keep working.
+      - entity-content:api-docs/apis:
+          config:
+            path: /api
       - page:extensions:
           config:
             title: Marketplace
