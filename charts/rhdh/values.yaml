@@ -220,7 +220,7 @@ appConfig:
             - url: '{{ .Values.global.veecode.support.docsUrl }}'
               title: GitHub Issues
     # One list per installation: it replaces the list of the image, and a list in your values replaces this one.
-    # Only extensions of plugins that the catalog index enables by default.
+    # Only extensions of plugins that this chart or the catalog index enables by default.
     extensions:
       - sidebar-item:app/create: false
       - page:home: false
@@ -238,6 +238,9 @@ appConfig:
           config:
             title: Marketplace
       - page:about
+      # The veecode-theme (dynamicPlugins.plugins) brings its own light and dark.
+      - theme:app/light: false
+      - theme:app/dark: false
       # Without a title, the sidebar leaves the item out: no RBAC entry while permissions are off (the page answers 404).
       # If permissions are on and the item is missing (PERMISSION_ENABLED from a Secret), set title: RBAC.
       - sidebar-item:app/rbac:
@@ -344,6 +347,15 @@ dynamicPlugins:
     - package: oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-app-defaults@sha256:ad8d67a17eea8a70e86cb55e7be5eb4a264b3c8cc74705134ec2494e412818fa
       disabled: false
     - package: oci://registry.access.redhat.com/rhdh/backstage-plugin-org@sha256:2dce8dde828e2a2ff1969526fdc3b6cbe7e2796bf91f0207d7a88d1290708614
+      disabled: false
+    # The VeeCode theme and header. The catalog index lists them disabled; inherit takes the version from the index.
+    # Only one theme with the ids light and dark may be on: for another one, set this entry to disabled: true.
+    # A list without a theme must also drop theme:app/light and theme:app/dark from app.extensions.
+    # Not ref://: the Marketplace pre-step compares repositories, and a ref:// next to a Marketplace choice of the
+    # same plugin would be a duplicate, which stops the installer.
+    - package: 'oci://quay.io/veecode/veecode-platform-plugin-veecode-theme:{{ "{{inherit}}" }}'
+      disabled: false
+    - package: 'oci://quay.io/veecode/veecode-platform-plugin-veecode-global-header:{{ "{{inherit}}" }}'
       disabled: false
   # -- Maximum uncompressed size (in bytes) of a single dynamic plugin entry.
   maxEntrySize: 40000000
