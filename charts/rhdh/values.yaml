@@ -410,6 +410,10 @@ extraEnv:
   # requests without an agent of their own still go through HTTP(S)_PROXY.
   - name: GLOBAL_AGENT_FORCE_GLOBAL_AGENT
     value: "false"
+  # --no-node-snapshot is what the image sets (the scaffolder needs it); this variable replaces that one, so it is
+  # repeated. The heap limit goes with resources.limits.memory: about 1 GiB below it, for what Node.js uses outside the heap.
+  - name: NODE_OPTIONS
+    value: "--no-node-snapshot --max-old-space-size=3072"
 # -- Override the container envFrom entirely. When set, extraEnvFrom is ignored.
 # Accepts raw Kubernetes envFrom entries (configMapRef, secretRef, prefix).
 envFromOverride: []
@@ -610,7 +614,9 @@ resources:
     memory: 1Gi
   limits:
     cpu: 1000m
-    memory: 2.5Gi
+    # Measured in 4.0.0-rc.5: 0.8 GiB with the default plugins, 2.8 GiB with 139 plugins enabled. If you change it, change
+    # NODE_OPTIONS (extraEnv).
+    memory: 4Gi
     ephemeral-storage: 5Gi
 # -- Startup probe configuration. Gives the application time to start before liveness/readiness probes kick in.
 startupProbe:
@@ -622,7 +628,10 @@ startupProbe:
   timeoutSeconds: 4
   periodSeconds: 20
   successThreshold: 1
-  failureThreshold: 3
+  # 30 s + 15 x 20 s = 5 min 30 s to open the port. Measured in 4.0.0-rc.5: 2 min with 139 plugins, and more than 4 min on
+  # a node with a busy disk; the 90 s of before would restart the portal in the middle of the start. The download of the
+  # plugins (init container) does not count here.
+  failureThreshold: 15
 # -- Readiness probe configuration.
 readinessProbe:
   httpGet:
