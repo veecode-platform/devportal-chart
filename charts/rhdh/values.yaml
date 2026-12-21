@@ -230,6 +230,31 @@ appConfig:
           links:
             - url: '{{ .Values.global.veecode.support.docsUrl }}'
               title: GitHub Issues
+    quickstart:
+      - title: Conheça o catálogo
+        icon: Catalog
+        description: Veja os componentes, sistemas e APIs da organização e quem é dono de cada um.
+        cta:
+          text: Abrir o catálogo
+          link: /catalog
+      - title: Crie a partir de um template
+        icon: SelfService
+        description: Use o self-service para criar um projeto novo ou registrar um que já existe.
+        cta:
+          text: Ver os templates
+          link: /create
+      - title: Instale plugins
+        icon: Plugins
+        description: Procure no Marketplace o que falta no portal e instale pela tela.
+        cta:
+          text: Abrir o Marketplace
+          link: /marketplace
+      - title: Leia o guia do DevPortal
+        icon: Learning
+        description: A documentação oficial explica a instalação, os plugins e o RBAC.
+        cta:
+          text: Abrir o guia
+          link: https://docs.platform.vee.codes/devportal/intro
     # One list per installation: it replaces the list of the image, and a list in your values replaces this one.
     # Only extensions of plugins that this chart or the catalog index enables by default.
     extensions:
@@ -240,6 +265,9 @@ appConfig:
             path: /
             title: Home
       - home-page-widget:search/search-bar: false
+      # Order matters: the last wrapper goes outside. The drawer (Quickstart) must come first, or the header shrinks twice
+      # when the drawer opens.
+      - app-root-wrapper:app/drawer
       - app-root-wrapper:app/global-header
       - translation:app/global-header-translations
       - translation:app/veecode-homepage
@@ -379,6 +407,11 @@ dynamicPlugins:
       disabled: false
     - package: 'oci://quay.io/veecode/veecode-platform-plugin-veecode-global-header:{{ "{{inherit}}" }}'
       disabled: false
+    # Quickstart, the "getting started" drawer. Its guides are in appConfig.app.quickstart.
+    - package: 'oci://quay.io/veecode/red-hat-developer-hub-backstage-plugin-quickstart:{{ "{{inherit}}" }}'
+      disabled: false
+      # Replaces the guides of the index entry, which point to Red Hat's documentation.
+      pluginConfig: {}
   # -- Maximum uncompressed size (in bytes) of a single dynamic plugin entry.
   maxEntrySize: 40000000
   # -- Volume configuration for the dynamic plugins root directory.
