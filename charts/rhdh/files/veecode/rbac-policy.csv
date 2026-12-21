@@ -1,0 +1,32 @@
+# VeeCode DevPortal: default RBAC policy. The portal reads it only when permissions are on
+# (appConfig.permission.enabled: true). To use your own file, set permission.rbac.policies-csv-file.
+#
+# role:default/admin gets the permissions of the VeeCode plugins, for members of group:default/admins and for
+# user:default/admin. It does not replace the portal administrator: the permissions of the catalog, the scaffolder and
+# the RBAC page come from permission.rbac.admin (users and superUsers) or from roles of your own.
+# The default role, for every signed-in user, is in permission.rbac.defaultPermissions (values.yaml), not here: this
+# format has no way to name "everyone".
+
+# Kong: reading, and every change that goes through the Kong Admin API or a workflow
+p, role:default/admin, kong.instances.read, read, allow
+p, role:default/admin, kong.service.read, read, allow
+p, role:default/admin, kong.routes.read, read, allow
+p, role:default/admin, kong.plugins.read, read, allow
+p, role:default/admin, kong.route.create, create, allow
+p, role:default/admin, kong.route.update, update, allow
+p, role:default/admin, kong.route.delete, delete, allow
+p, role:default/admin, kong.plugin.service.apply, create, allow
+p, role:default/admin, kong.plugin.service.update, update, allow
+p, role:default/admin, kong.plugin.service.disable, delete, allow
+p, role:default/admin, kong.plugin.route.apply, create, allow
+p, role:default/admin, kong.plugin.route.update, update, allow
+p, role:default/admin, kong.plugin.route.disable, delete, allow
+p, role:default/admin, kong.plugin.promote, create, allow
+# AWS Cost Insights
+p, role:default/admin, cost-insights-aws.cost.read, read, allow
+# Adoption Insights and Platform Value (the Platform Value tabs need both)
+p, role:default/admin, adoption-insights.events.read, read, allow
+p, role:default/admin, platform-value.read, read, allow
+
+g, group:default/admins, role:default/admin
+g, user:default/admin, role:default/admin

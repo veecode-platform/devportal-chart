@@ -68,6 +68,16 @@ extraDeploy:
       app-config.veecode-auth.yaml: |
         {{- include "veecode.authConfig" . | nindent 4 }}
   - |
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: veecode-rbac
+      labels:
+        {{- include "rhdh.labels" . | nindent 4 }}
+    data:
+      rbac-policy.csv: |
+        {{- .Files.Get "files/veecode/rbac-policy.csv" | nindent 4 }}
+  - |
     {{- if .Values.kubernetesPlugin.rbac.enabled }}
     {{- $sa := default (include "rhdh.serviceAccountName" .) .Values.kubernetesPlugin.rbac.serviceAccountName }}
     {{- $nome := printf "%s-kubernetes-plugin" (include "rhdh.fullname" .) }}
@@ -325,6 +335,22 @@ appConfig:
   # built into the plugin. Our list is files/veecode/learning-paths.json, served from the tag of this chart version in
   # its public repository, so it goes over 443 (already allowed in the NetworkPolicy) and changes with the chart.
   # For your own list, point target to an HTTPS address and pathRewrite to the file.
+  # Only takes effect with permission.enabled: true, which the chart leaves off.
+  permission:
+    rbac:
+      # files/veecode/rbac-policy.csv, mounted from the ConfigMap veecode-rbac (extraDeploy, extraVolumes).
+      policies-csv-file: /opt/app-root/src/veecode-rbac/rbac-policy.csv
+      policyFileReload: true
+      # Plugins whose permissions the RBAC page lists. The portal logs an error for one that is not installed.
+      pluginsWithPermission: [catalog, scaffolder, permission, kong-service-manager-backend]
+      # What every signed-in user may do, besides the roles they have.
+      defaultPermissions:
+        defaultRole: role:default/authenticated
+        basicPermissions:
+          - {permission: kong.instances.read, action: read}
+          - {permission: kong.service.read, action: read}
+          - {permission: kong.routes.read, action: read}
+          - {permission: kong.plugins.read, action: read}
   proxy:
     endpoints:
       /developer-hub:
@@ -617,11 +643,17 @@ extraVolumes:
     emptyDir: {}
   - name: devportal-init
     emptyDir: {}
+  - name: veecode-rbac
+    configMap:
+      name: veecode-rbac
 # -- Additional volume mounts to add to the main container. These are ADDED to
 # system-required mounts, never replacing them.
 extraVolumeMounts:
   - name: devportal-data
     mountPath: /devportal-data
+  - name: veecode-rbac
+    mountPath: /opt/app-root/src/veecode-rbac
+    readOnly: true
 # -- Additional sidecar containers. These are ADDED to system containers
 # (e.g. Lightspeed Core sidecar), never replacing them.
 extraContainers: []
