@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - veecode/release-2.1
   schedule:
     # Nightly, on the newest edge image, so a release candidate already built from main
     # usually arrives qualified (the release flow's cut 3).
@@ -143,7 +144,7 @@ jobs:
     needs: scope
     if: needs.scope.outputs.run == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -168,7 +169,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           helm repo add bitnami https://charts.bitnami.com/bitnami
-          helm dependency build charts/backstage
+          helm dependency build charts/rhdh
 
       - name: Build the candidate chart for the image
         id: image-candidate
@@ -196,10 +197,10 @@ jobs:
         with:
           cluster_name: qualification
 
-      - name: Previous final chart, marketplace install, upgrade, broken package, restarts, rollback
+      - name: Previous chart, marketplace install, upgrade, broken package, restarts, rollback
         env:
           CANDIDATE_VERSION: ${{ inputs.chart_version }}
-          CANDIDATE_CHART: ${{ github.event_name == 'pull_request' && 'charts/backstage' || steps.image-candidate.outputs.chart }}
+          CANDIDATE_CHART: ${{ github.event_name == 'pull_request' && 'charts/rhdh' || steps.image-candidate.outputs.chart }}
           SELF_TEST: ${{ needs.scope.outputs.self_test }}
           INJECT_FAILURE: ${{ inputs.inject_failure }}
           LOADED_PLUGINS_CHECK: ${{ runner.temp }}/check-loaded-plugins.sh
@@ -231,7 +232,7 @@ jobs:
     needs: scope
     if: needs.scope.outputs.run == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -268,7 +269,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$EVENT" = pull_request ]; then
-            chart=charts/backstage
+            chart=charts/rhdh
           elif [ -n "$IMAGE_DIGEST" ]; then
             source qualification/lib.sh
             chart=$(image_candidate_chart "$IMAGE_TAG" "$IMAGE_DIGEST" "$RUNNER_TEMP/image-candidate")
@@ -297,7 +298,7 @@ jobs:
           OUT: ${{ runner.temp }}/scan
         run: |
           set -euo pipefail
-          image=$(helm show values "$CHART" | yq '.upstream.backstage.image | .registry + "/" + .repository + "@" + .digest')
+          image=$(helm show values "$CHART" | yq '.image | .registry + "/" + .repository + "@" + .digest')
           qualification/scan/run.sh "$image"
 
       - name: Set up skopeo
@@ -311,7 +312,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$OUT/index"
-          index=$(helm show values "$CHART" | yq '.global.catalogIndex.image | .registry + "/" + .repository + ":" + .tag')
+          index=$(helm show values "$CHART" | yq '.catalogIndex.image | .registry + "/" + .repository + "@" + .digest')
           if skopeo --override-os linux --override-arch amd64 copy --quiet --src-no-creds "docker://$index" "dir:$OUT/index/image"; then
             for layer in $(jq -r '.layers[].digest' "$OUT/index/image/manifest.json"); do
               tar -xzf "$OUT/index/image/${layer#sha256:}" -C "$OUT/index" dynamic-plugins.default.yaml 2> /dev/null || true

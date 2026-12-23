@@ -6,7 +6,7 @@ import { LoginHelper, UIhelper } from "@red-hat-developer-hub/e2e-test-utils/hel
 import { parse, stringify } from "yaml";
 import { test, expect } from "@playwright/test";
 
-import { kubectl, portalDeployment, restartPortal } from "../../support/portal";
+import { kubectl, patchConfigMap, portalDeployment, restartPortal } from "../../support/portal";
 
 test.describe("Change app-config at e2e test runtime", () => {
   test.beforeAll(() => {
@@ -32,14 +32,7 @@ test.describe("Change app-config at e2e test runtime", () => {
     );
     const appConfig = parse(configMap.data["app-config.yaml"]);
     appConfig.app.title = dynamicTitle;
-    await kubectl(
-      "patch",
-      "configmap",
-      configMapName,
-      "--type=merge",
-      "-p",
-      JSON.stringify({ data: { "app-config.yaml": stringify(appConfig) } }),
-    );
+    await patchConfigMap(configMapName, { "app-config.yaml": stringify(appConfig) });
     await restartPortal(request);
 
     await new LoginHelper(page).loginAsGuest();

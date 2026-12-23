@@ -107,7 +107,8 @@ if [[ -d "$CHART" ]]; then
   helm repo add bitnami https://charts.bitnami.com/bitnami --force-update > /dev/null
   helm dependency build "$CHART" > "$OUT/helm-dependency-build.log" 2>&1 || fail "helm dependency build" "$OUT/helm-dependency-build.log"
 fi
-helm install "$RELEASE" "$CHART" -n "$NAMESPACE" -f "$HERE/values-oidc.yaml" --wait --timeout 20m > "$OUT/helm-install.log" 2>&1 || fail "helm install" "$OUT/helm-install.log"
+helm show values "$CHART" | EXTRA="$HERE/plugins.yaml" yq '{"dynamicPlugins": {"plugins": .dynamicPlugins.plugins + load(strenv(EXTRA))}}' > "$OUT/values-plugins.yaml"
+helm install "$RELEASE" "$CHART" -n "$NAMESPACE" -f "$HERE/values-oidc.yaml" -f "$OUT/values-plugins.yaml" --wait --timeout 20m > "$OUT/helm-install.log" 2>&1 || fail "helm install" "$OUT/helm-install.log"
 kc rollout status deployment/keycloak --timeout=5m > /dev/null
 
 forward portal "svc/$RELEASE-developer-hub" 17007:7007

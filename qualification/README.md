@@ -11,6 +11,9 @@ their results into one check.
 [`qualification.yaml`](../.github/workflows/qualification.yaml) runs it on GitHub Actions.
 It needs no repository secret, so pull requests from forks run it too.
 
+On this branch it qualifies the 4.x chart, `charts/rhdh`. The 3.x chart, `charts/backstage`, is
+qualified from `main`, with the workflow and the scripts of that branch.
+
 ## Candidate manifest
 
 The `qualification-sequence` artifact contains `qualification-manifest.json` beside `summary.md`. After the sequence finishes, the workflow appends that manifest to its step summary below the complete results table. The manifest records the candidate package, the portal image digest, and the catalog-index reference and digest resolved after the candidate portal is ready.
@@ -36,16 +39,16 @@ Two more tests need no cluster and no network, and the first job of the workflow
 
 ## Run it
 
-The workflow runs on every pull request against `main`, and its first job decides what the
+The workflow runs on every pull request against `main` or `veecode/release-2.1`, and its first job decides what the
 run qualifies:
 
-- A pull request that changes a pin in `charts/backstage/values.yaml`, the portal image
-  (`upstream.backstage.image`) or the catalog index (`global.catalogIndex.image`), qualifies
+- A pull request that changes a pin in `charts/rhdh/values.yaml`, the portal image
+  (`image`) or the catalog index (`catalogIndex.image`), qualifies
   its chart, unless it is a release pull request whose image is already qualified.
   `qualification/pr-scope.sh` makes that comparison with the base. `prior-qualification.sh`
   checks that the pull request changes only the release fields (version, appVersion, image
   tag and digest, the schema defaults that mirror them, the generated README), and that a
-  successful run recorded this digest with the same `charts/backstage` as the base, which is
+  successful run recorded this digest with the same `charts/rhdh` as the base, which is
   what an `image_tag` dispatch before the release does. The two jobs are then skipped, the job
   summary links that run, and `Qualification` passes. A pull request that re-pins the catalog
   index is never skipped: an image qualification tested the index its chart pinned at the time,
@@ -58,12 +61,11 @@ run qualifies:
 To qualify a published package, dispatch the workflow with the chart version:
 
 ```bash
-gh workflow run qualification.yaml -R veecode-platform/devportal-chart -f chart_version=1.0.4
+gh workflow run qualification.yaml -R veecode-platform/devportal-chart --ref veecode/release-2.1 -f chart_version=4.0.0-rc.5
 ```
 
-Use 1.0.4 or later. A chart older than 1.0.4 fails step 7 of the sequence by design: its
-default leaves guest sign-in on, so the upgrade cannot turn it off (see
-[What the sequence asserts](#what-the-sequence-asserts)).
+Use a 4.x version other than `4.0.0-rc.1`, which has no previous chart. For a 3.x version, dispatch
+from `main`.
 
 Add `-f self_test=true` for a self-test. Both jobs download the candidate's
 `devportal-<version>.tgz` and its `.sha256` from the `chart-v<version>` release and check
@@ -72,25 +74,24 @@ the checksum before they install anything, as the next-charts ingest does.
 To qualify an image before any chart pins it, dispatch the workflow with its tag instead:
 
 ```bash
-gh workflow run qualification.yaml -R veecode-platform/devportal-chart -f image_tag=3.0.2-rc.1
+gh workflow run qualification.yaml -R veecode-platform/devportal-chart --ref veecode/release-2.1 -f image_tag=4.0.0-rc.6
 ```
 
 The run resolves the tag of `docker.io/veecode/devportal` to its digest once, in the first
 job, and both jobs install the chart at the dispatched ref with that digest. The chart gets the
-version of the next patch with `-rc.0` (for example `1.0.2-rc.0` while the chart is 1.0.1). That
-version is never published; it only makes the newest final chart the previous one. The manifest
+next version that is not published: the next candidate while the chart is a candidate (`4.0.0-rc.6`
+while it is `4.0.0-rc.5`), or the next patch with `-rc.0` while it is a final (`4.0.1-rc.0`). It
+only makes the newest release up to this chart the previous one. The manifest
 records the digest the run qualified, so a release can promote a candidate whose digest a run
-already qualified without publishing a candidate chart. The chart at that ref must be 1.0.4
-or later, for step 7 as above.
+already qualified without publishing a candidate chart.
 
-Every night at 04:17 UTC the workflow qualifies `edge` the same way, so a candidate built from
-`main` usually arrives qualified.
+The nightly runs only from the default branch, so it qualifies `edge` with the 3.x chart of `main`.
 
-The previous chart is the newest final `x.y.z` version in the
-[next-charts index](https://veecode-platform.github.io/next-charts/index.yaml) that
-is older than the candidate. For an `x.y.z-rc.N` candidate, the final `x.y.z`
-release is the exclusive upper bound, so the sequence cannot select a final
-release newer than the candidate. Its package is downloaded and checked the same way.
+The previous chart is the newest release of the same major that is older than the candidate, by
+the `chart-v*` tags of this repository, candidates included: `4.0.0-rc.5` for `4.0.0-rc.6`. The
+[next-charts index](https://veecode-platform.github.io/next-charts/index.yaml) does not list 4.x
+yet. A 3.x chart is never the previous one, because its values have another layout; the move from
+3.x to 4.x is not qualified here. Its package is downloaded and checked the same way.
 
 ## The jobs
 
@@ -133,7 +134,7 @@ The sequence has seven steps. After each of the first six it checks that:
 
 | Step | What it does | Good plugin | Extra checks |
 |---|---|---|---|
-| 1 | Installs the previous final chart, then installs the good plugin through the marketplace. | absent | The install returns 200 and is pending. |
+| 1 | Installs the previous chart, then installs the good plugin through the marketplace. | absent | The install returns 200 and is pending. |
 | 2 | Restarts the portal, then backs up every database with `pg_dump`. | loaded | |
 | 3 | Upgrades to the candidate, then installs the broken package through the marketplace. | loaded | The pre-step summary counts every row (`prestep-skip`). |
 | 4 | Restarts the candidate twice. | loaded (`prestep-skip`) | The pre-step skips the broken package (`prestep-skip`). The broken package is in `failedInstalls`, and the good row holds `resolved_digest`, read with psql (`marketplace-backend`). |
@@ -163,12 +164,11 @@ release without `--reuse-values`. It asserts that:
   status in the table. It fails when no status comes back at all, as when the portal cannot be
   reached, so an unreachable portal never passes. Only a copy of the response with the value of every
   key ending in `token` or `Token` blanked reaches the output directory; the raw response stays in a temporary file;
-- the ConfigMap `veecode-auth`, which carries the guest provider, is gone.
+- the ConfigMap `veecode-auth`, which carries the guest provider, is empty (`{}`). The 4.x chart always creates it.
 
 Step 1 turns guest on with values, so the check does not depend on the default of the
 previous chart: once 1.0.4 is the previous chart, its default is already off and the step
-still goes from on to off. No tag skips it in a self-test. A candidate older than 1.0.4, such
-as a dispatch of a published older version, leaves guest on by default and fails it.
+still goes from on to off. No tag skips it in a self-test.
 
 `steps.log` records how many seconds the portal took to become ready after each change.
 
@@ -237,7 +237,7 @@ still fails. The exceptions live in
 
 **The face-default scan** (`scan/face-defaults.sh`) scans the plugin artifacts that leave the
 image. It reads `dynamic-plugins.default.yaml` of the catalog index the chart pins
-(`global.catalogIndex.image`), copied with `skopeo`, takes every `oci://` entry that is not
+(`catalogIndex.image`), copied with `skopeo`, takes every `oci://` entry that is not
 `disabled: true`, and runs `run.sh` in report mode on each one by digest, with no exceptions. The
 index file is the source, not the installer's log, because the log also names the plugins the
 marketplace installed and follows the installer's wording. The step takes no count from the index:
@@ -270,7 +270,7 @@ and blocks the pull request.
 
 A dispatch takes `inject_failure`, which breaks one job on purpose:
 
-| Value | What it breaks | What goes red, on a chart of 1.0.4 or later |
+| Value | What it breaks | What goes red |
 |---|---|---|
 | `missing-plugin` | The sequence expects two plugins that the portal does not have: the good plugin gets another name, and the factory list that the loaded-plugins check reads gets one more entry (the face, on an older portal). | Sequence on KinD, and Qualification. |
 | `failed-sign-in` | The specs sign in to Keycloak with a password that the realm does not hold. | Browser on KinD, and Qualification. |
@@ -279,17 +279,14 @@ Dispatch it with a self-test of a published version, for example:
 
 ```bash
 gh workflow run qualification.yaml -R veecode-platform/devportal-chart --ref BRANCH \
-  -f chart_version=1.0.4 -f self_test=true -f inject_failure=missing-plugin
+  -f chart_version=4.0.0-rc.5 -f self_test=true -f inject_failure=missing-plugin
 ```
 
-Use a chart of 1.0.4 or later. On an older chart step 7 fails in the sequence job whatever
-the injection, so that job goes red for every value and the table no longer holds.
-
-On a chart of 1.0.4 or later, the run must go red, and only the job that the value breaks.
+The run must go red, and only the job that the value breaks.
 A dispatch's concurrency group holds its ref, `chart_version`, `self_test` and `inject_failure`,
 so an injected run, a self-test and a full run of the same version never cancel each other.
 
-The scan needs no injection: a dispatch without `self_test` of a chart of 1.0.4 or later whose
+The scan needs no injection: a dispatch without `self_test` of a chart whose
 image has a critical vulnerability with a fix goes red on the image scan step, and on nothing else.
 
 ## Run it on another cluster

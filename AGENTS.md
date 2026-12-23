@@ -24,8 +24,10 @@ pre-commit run --all-files   # needs helm-docs; regenerates README.md and values
 ct lint --config ct-lint.yaml --target-branch main
 ```
 
-On this 4.x branch the qualification scripts, `test.yaml` and the sync sections of
-CONTRIBUTING.md still describe the 3.x chart (`charts/backstage`), which left the branch.
+The qualification of this branch installs `charts/rhdh`; `bash qualification/test-scope.sh` and
+`bash qualification/test-release-helpers.sh` test its scripts without a cluster. `test.yaml` and the
+sync sections of CONTRIBUTING.md still describe the 3.x chart (`charts/backstage`), which left the
+branch.
 
 ## Invariants
 

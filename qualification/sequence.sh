@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Qualifies a devportal chart candidate against the previous final chart.
+# Qualifies a devportal chart candidate against the previous chart of the same major.
 # README.md lists the steps and what each one asserts.
 set -euo pipefail
 # shellcheck source=qualification/lib.sh
@@ -26,7 +26,7 @@ trap finish EXIT
 
 portal_image() {
   helm show values "$1" > "$OUT/values-$2.yaml"
-  yq '.upstream.backstage.image | .registry + "/" + .repository + "@" + .digest' "$OUT/values-$2.yaml"
+  yq '.image | .registry + "/" + .repository + "@" + .digest' "$OUT/values-$2.yaml"
 }
 
 record_candidate_manifest() {
@@ -226,11 +226,11 @@ if [ -d "$CANDIDATE_CHART" ]; then
   CANDIDATE_CHART="$OUT/candidate-package/devportal-$CAND.tgz"
 fi
 CAND=$(chart_field "$CANDIDATE_CHART" version)
-PREV=$(previous_final "$CAND")
-[ -n "$PREV" ] || fail "no final chart older than $CAND in $CHART_INDEX"
+PREV=$(previous_release "$CAND")
+[ -n "$PREV" ] || fail "no chart of the same major older than $CAND in $CHART_REPOSITORY"
 PREVIOUS_CHART=$(fetch_release "$PREV" "$OUT/previous")
 if [ "$SELF_TEST" = true ]; then RUN=self-test; else RUN=full; fi
-summary_header "Candidate devportal $CAND from $CANDIDATE_CHART, previous final chart $PREV, $RUN run.$INJECTED A self-test reports as SKIP each check tagged with a change the candidate may lack: prestep-skip, marketplace-backend or catalog-fixes, described in qualification/README.md."
+summary_header "Candidate devportal $CAND from $CANDIDATE_CHART, previous chart $PREV, $RUN run.$INJECTED A self-test reports as SKIP each check tagged with a change the candidate may lack: prestep-skip, marketplace-backend or catalog-fixes, described in qualification/README.md."
 
 setup_database
 serve_fixture
@@ -302,9 +302,8 @@ port_forward
 ready=$(curl -s --max-time 20 -o /dev/null -w '%{http_code}' "$URL/.backstage/health/v1/readiness") || ready=none
 assert "$S7" "the portal reports ready" "" "HTTP $ready" test "$ready" = 200
 check_guest_signin "$S7" "guest sign-in no longer issues a token" no
-configmaps=$("${K[@]}" get configmap -o name)
-guest_fragment=$(grep -cx 'configmap/veecode-auth' <<< "$configmaps" || true)
-assert "$S7" "the chart no longer delivers the guest sign-in fragment" "" "$guest_fragment ConfigMap veecode-auth" test "$guest_fragment" = 0
+guest_fragment=$("${K[@]}" get configmap veecode-auth -o json | jq -r '.data["app-config.veecode-auth.yaml"]' | yq -o=json -I=0 '.') || guest_fragment=unreadable
+assert "$S7" "the chart delivers an empty guest sign-in fragment" "" "veecode-auth: $guest_fragment" test "$guest_fragment" = '{}'
 
 DONE=true
 [ "$FAILED" -eq 0 ]

@@ -10,7 +10,7 @@ import { expect } from "@playwright/test";
 import { parse, stringify } from "yaml";
 
 import { test } from "../../support/fixtures";
-import { kubectl, portalDeployment, restartPortal } from "../../support/portal";
+import { kubectl, patchConfigMap, portalDeployment, restartPortal } from "../../support/portal";
 
 const dbName = "devportal_schema";
 const dbUser = "devportal_schema";
@@ -73,14 +73,7 @@ test.describe("Verify pluginDivisionMode: schema", () => {
     const appConfig = parse(configMap.data["app-config.yaml"]);
     appConfig.backend.database.pluginDivisionMode = "schema";
     appConfig.backend.database.ensureSchemaExists = true;
-    await kubectl(
-      "patch",
-      "configmap",
-      configMapName,
-      "--type=merge",
-      "-p",
-      JSON.stringify({ data: { "app-config.yaml": stringify(appConfig) } }),
-    );
+    await patchConfigMap(configMapName, { "app-config.yaml": stringify(appConfig) });
     await restartPortal(request);
   });
 

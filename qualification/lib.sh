@@ -10,7 +10,7 @@ OUT=${OUT:-/tmp/qualification}
 SELF_TEST=${SELF_TEST:-false}
 PORT=${PORT:-17007}
 URL=http://localhost:$PORT
-CHART_INDEX=${CHART_INDEX:-https://veecode-platform.github.io/next-charts/index.yaml}
+CHART_REPOSITORY=${CHART_REPOSITORY:-https://github.com/veecode-platform/devportal-chart.git}
 RELEASES=${RELEASES:-https://github.com/veecode-platform/devportal-chart/releases/download}
 POSTGRES_IMAGE=docker.io/library/postgres:16
 FIXTURES_IMAGE=registry.k8s.io/e2e-test-images/busybox:1.36.1-1@sha256:a9155b13325b2abef48e71de77bb8ac015412a566829f621d06bfae5c699b1b9
@@ -124,34 +124,40 @@ fetch_release() {
 }
 
 # Copies the chart at this checkout with another portal image, to qualify an image before any
-# chart pins it. Its version is the next patch's rc.0, which is never published, so the previous
-# final chart is the newest final in the index.
+# chart pins it. Its version is not published: the next rc when the chart is a release candidate,
+# the next patch's rc.0 when it is a final, so the previous chart is the newest release up to it.
 image_candidate_chart() {
   local tag=$1 digest=$2 dir=$3 version
   [[ $digest =~ ^sha256:[a-f0-9]{64}$ ]] || fail "image digest must be sha256:<64 hex>, got '$digest'"
   rm -rf "$dir"
   mkdir -p "$dir"
-  cp -R "$HERE/../charts/backstage/." "$dir/"
+  cp -R "$HERE/../charts/rhdh/." "$dir/"
   version=$(yq '.version' "$dir/Chart.yaml")
-  version=$(awk -F. '{printf "%d.%d.%d-rc.0", $1, $2, $3 + 1}' <<< "${version%%-*}")
+  if [[ $version == *-rc.* ]]; then
+    version=${version%-rc.*}-rc.$((${version##*-rc.} + 1))
+  else
+    version=$(awk -F. '{printf "%d.%d.%d-rc.0", $1, $2, $3 + 1}' <<< "$version")
+  fi
   yq -i ".version = \"$version\"" "$dir/Chart.yaml"
-  yq -i ".upstream.backstage.image.tag = \"$tag\" | .upstream.backstage.image.digest = \"$digest\"" "$dir/values.yaml"
+  yq -i ".image.tag = \"$tag\" | .image.digest = \"$digest\"" "$dir/values.yaml"
   helm repo add bitnami https://charts.bitnami.com/bitnami > /dev/null 2>&1 || true
   helm dependency build "$dir" > "$OUT/image-candidate-dependencies.log" 2>&1 || fail "could not build the dependencies of the image candidate chart"
   echo "$dir"
 }
 
-previous_final() {
-  local candidate=$1 cutoff=$1 v prev=
-  [[ $candidate == *-rc.* ]] && cutoff=${candidate%%-rc.*}
-  retry curl --fail --location --silent --show-error "$CHART_INDEX" --output "$OUT/chart-index.yaml"
+# The newest release of the candidate's major that is older than it, release candidates included.
+# It reads the chart-v* tags, because next-charts does not list 4.x yet. A 3.x chart has another
+# values layout, so it is never the previous of a 4.x one.
+previous_release() {
+  local candidate=$1 v prev=
+  retry git ls-remote --tags --refs "$CHART_REPOSITORY" 'chart-v*' > "$OUT/chart-tags.txt"
   while read -r v; do
-    [ "$v" = "$cutoff" ] && break
+    [ "$v" = "$candidate" ] && break
     prev=$v
   done < <({
-    yq '.entries.devportal[].version' "$OUT/chart-index.yaml" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$'
-    echo "$cutoff"
-  } | sort -V -u)
+    sed -nE 's#.*refs/tags/chart-v([0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?)$#\1#p' "$OUT/chart-tags.txt" | grep "^${candidate%%.*}\." || true
+    echo "$candidate"
+  } | tr - '~' | sort -V -u | tr '~' -)
   echo "$prev"
 }
 

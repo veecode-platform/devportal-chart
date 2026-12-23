@@ -4,9 +4,9 @@
 #   pr-scope.sh BASE_SHA
 #
 # Prints one word on stdout and the reason on stderr:
-#   pins            the pull request changes the pinned portal image (upstream.backstage.image) or
-#                   the pinned catalog index (global.catalogIndex.image) in
-#                   charts/backstage/values.yaml: qualify the candidate chart
+#   pins            the pull request changes the pinned portal image (image) or
+#                   the pinned catalog index (catalogIndex.image) in
+#                   charts/rhdh/values.yaml: qualify the candidate chart
 #   qualification   it changes neither pin but changes a file under qualification/ or the
 #                   qualification workflow: self-test the qualification
 #   nothing         it changes none of them: nothing to qualify
@@ -14,7 +14,7 @@
 set -euo pipefail
 
 BASE=$1
-VALUES=charts/backstage/values.yaml
+VALUES=charts/rhdh/values.yaml
 say() { echo "$*" >&2; }
 
 base_values=$(mktemp)
@@ -26,8 +26,8 @@ same() { [ "$(yq -o=json -I=0 "$1" "$base_values")" = "$(yq -o=json -I=0 "$1" "$
 
 image_moved=false
 index_moved=false
-same '.upstream.backstage.image' || image_moved=true
-same '.global.catalogIndex.image' || index_moved=true
+same '.image' || image_moved=true
+same '.catalogIndex.image' || index_moved=true
 
 if [ "$image_moved" = true ] || [ "$index_moved" = true ]; then
   [ "$image_moved" = false ] || say "The pinned image changed."

@@ -1,26 +1,26 @@
 global:
-  host: localhost
   # lib.sh connect() gets its API token from /api/auth/guest/refresh.
   veecode:
     guestAuth:
       enabled: true
-upstream:
-  backstage:
-    podSecurityContext:
-      fsGroup: 1001
-    appConfig:
-      app:
-        baseUrl: http://localhost:17007
-      backend:
-        baseUrl: http://localhost:17007
-        cors:
-          origin: http://localhost:17007
-        reading:
-          allow:
-            - host: qualification-fixtures
-      catalog:
-        locations:
-          - type: url
-            target: http://qualification-fixtures/broken-package.yaml
-            rules:
-              - allow: [Package]
+    # The chart closes every egress port but a few; the broken package is served on 8080.
+    networkPolicy:
+      egress:
+        - ports:
+            - {protocol: TCP, port: 8080}
+appConfig:
+  app:
+    baseUrl: http://localhost:17007
+  backend:
+    baseUrl: http://localhost:17007
+    cors:
+      origin: http://localhost:17007
+    reading:
+      allow:
+        - host: qualification-fixtures
+  catalog:
+    locations:
+      - type: url
+        target: http://qualification-fixtures/broken-package.yaml
+        rules:
+          - allow: [Package]

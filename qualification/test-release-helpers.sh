@@ -6,7 +6,7 @@ LIB=${LIB:-$HERE/lib.sh}
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
-INDEX_REF=$(yq '.global.catalogIndex.image | .registry + "/" + .repository + ":" + .tag' "$HERE/../charts/backstage/values.yaml")
+INDEX_REF=$(yq '.catalogIndex.image | .registry + "/" + .repository + "@" + .digest' "$HERE/../charts/rhdh/values.yaml")
 INDEX_DIGEST=${INDEX_REF##*@}
 [[ $INDEX_DIGEST =~ ^sha256:[a-f0-9]{64}$ ]] || {
   printf 'the chart does not pin the catalog index by digest: %s\n' "$INDEX_REF" >&2
@@ -45,21 +45,17 @@ helm package "$TMP/chart" --destination "$TMP/releases/chart-v1.2.3-rc.4" > /dev
 PACKAGE=devportal-1.2.3-rc.4.tgz
 (cd "$TMP/releases/chart-v1.2.3-rc.4" && sha256sum "$PACKAGE" > "$PACKAGE.sha256")
 
-cat > "$TMP/index.yaml" <<'EOF'
-apiVersion: v1
-entries:
-  devportal:
-    - version: 1.2.2-rc.1
-    - version: 1.2.2
-    - version: 1.2.3-rc.4
-    - version: 1.2.3
-    - version: 1.2.4
-EOF
+git init -q --bare "$TMP/chart.git"
+tree=$(git -C "$TMP/chart.git" hash-object -t tree -w /dev/null)
+commit=$(git -C "$TMP/chart.git" -c user.name=test -c user.email=test@example.test commit-tree -m base "$tree")
+for v in 0.9.9 1.2.2-rc.1 1.2.2 1.2.3-rc.3 1.2.3-rc.4 1.2.3-rc.10 1.2.3 1.2.4 2.0.0-rc.1; do
+  git -C "$TMP/chart.git" update-ref "refs/tags/chart-v$v" "$commit"
+done
 
 RELEASES="file://$TMP/releases"
-CHART_INDEX="file://$TMP/index.yaml"
+CHART_REPOSITORY="file://$TMP/chart.git"
 export RELEASES_INPUT=$RELEASES
-export CHART_INDEX_INPUT=$CHART_INDEX
+export CHART_REPOSITORY_INPUT=$CHART_REPOSITORY
 FAILURES=0
 
 run_case() {
@@ -67,21 +63,30 @@ run_case() {
   CATALOG_INDEX_FAIL=false
   [ "$name" != manifest-unresolvable ] || CATALOG_INDEX_FAIL=true
   export CATALOG_INDEX_FAIL
-  if output=$(CASE="$name" LIB="$LIB" RELEASES="$RELEASES" CHART_INDEX="$CHART_INDEX" OUT="$TMP/out-$name" bash -c '
+  if output=$(CASE="$name" LIB="$LIB" RELEASES="$RELEASES" CHART_REPOSITORY="$CHART_REPOSITORY" OUT="$TMP/out-$name" bash -c '
     set -euo pipefail
     source "$LIB"
     if [ "$CASE" = env-overrides ]; then
-      [ "$RELEASES" = "$RELEASES_INPUT" ] && [ "$CHART_INDEX" = "$CHART_INDEX_INPUT" ]
+      [ "$RELEASES" = "$RELEASES_INPUT" ] && [ "$CHART_REPOSITORY" = "$CHART_REPOSITORY_INPUT" ]
       exit
     fi
     RELEASES=$RELEASES_INPUT
-    CHART_INDEX=$CHART_INDEX_INPUT
+    CHART_REPOSITORY=$CHART_REPOSITORY_INPUT
     case "$CASE" in
       fetch-rc) fetch_release 1.2.3-rc.4 "$OUT/rc" ;;
       fetch-malformed) fetch_release 1.2.3-rc.bad "$OUT/malformed" ;;
       fetch-tampered) fetch_release 1.2.3-rc.4 "$OUT/tampered" ;;
-      previous-rc) previous_final 1.2.3-rc.4 ;;
-      previous-final) previous_final 1.2.3 ;;
+      previous-rc) previous_release 1.2.3-rc.4 ;;
+      previous-first-rc) previous_release 1.2.3-rc.1 ;;
+      previous-final) previous_release 1.2.3 ;;
+      previous-none) previous_release 2.0.0-rc.1 ;;
+      image-candidate-rc | image-candidate-final)
+        helm() { :; }
+        HERE=$TMP/checkout/qualification
+        dir=$(image_candidate_chart 9.9.9 "sha256:$ONES_SHA" "$OUT/candidate")
+        yq ".version" "$dir/Chart.yaml"
+        yq ".image.tag + \"@\" + .image.digest" "$dir/values.yaml"
+        ;;
       manifest-pinned-index)
         mkdir -p "$OUT"
         write_qualification_manifest \
@@ -137,9 +142,24 @@ run_case() {
         return
       }
       ;;
-    previous-rc | previous-final)
-      [[ $output == 1.2.2 ]] || {
-        printf 'FAIL %s: got %s, expected latest final 1.2.2\n' "$name" "$output" >&2
+    previous-*)
+      case $name in
+        previous-rc) want=1.2.3-rc.3 ;;
+        previous-first-rc) want=1.2.2 ;;
+        previous-final) want=1.2.3-rc.10 ;;
+        previous-none) want= ;;
+      esac
+      [[ $output == "$want" ]] || {
+        printf 'FAIL %s: got [%s], expected [%s]\n' "$name" "$output" "$want" >&2
+        FAILURES=$((FAILURES + 1))
+        return
+      }
+      ;;
+    image-candidate-*)
+      want=1.2.3-rc.5
+      [ "$name" = image-candidate-rc ] || want=1.2.4-rc.0
+      [[ $output == "$want"$'\n'"9.9.9@sha256:$ONES_SHA" ]] || {
+        printf 'FAIL %s: got [%s], expected version %s with the image under test\n' "$name" "$output" "$want" >&2
         FAILURES=$((FAILURES + 1))
         return
       }
@@ -164,7 +184,16 @@ printf '%s  %s\n' "$(printf '0%.0s' {1..64})" "$PACKAGE" > "$TMP/releases/chart-
 run_case fetch-tampered 1
 
 run_case previous-rc 0
+run_case previous-first-rc 0
 run_case previous-final 0
+run_case previous-none 0
+
+mkdir -p "$TMP/checkout/qualification" "$TMP/checkout/charts/rhdh"
+printf 'image:\n  tag: 1.2.3\n  digest: sha256:%s\n' "$ZERO_SHA" > "$TMP/checkout/charts/rhdh/values.yaml"
+cp "$TMP/chart/Chart.yaml" "$TMP/checkout/charts/rhdh/"
+run_case image-candidate-rc 0
+yq -i '.version = "1.2.3"' "$TMP/checkout/charts/rhdh/Chart.yaml"
+run_case image-candidate-final 0
 run_case manifest-pinned-index 0
 run_case manifest-unresolvable 1
 

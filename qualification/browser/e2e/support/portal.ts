@@ -1,3 +1,7 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { expect, type APIRequestContext } from "@playwright/test";
 import { $, requireEnv } from "@red-hat-developer-hub/e2e-test-utils/utils";
 
@@ -15,6 +19,18 @@ export function portalDeployment(): { namespace: string; deployment: string } {
 export async function kubectl(...args: string[]): Promise<string> {
   const { namespace } = portalDeployment();
   return (await sh`kubectl -n ${namespace} ${args}`).stdout;
+}
+
+// The app-config holds the logos, so the patch is longer than one command-line argument may be.
+export async function patchConfigMap(name: string, data: Record<string, string>): Promise<void> {
+  const dir = await mkdtemp(join(tmpdir(), "patch-"));
+  try {
+    const file = join(dir, "patch.json");
+    await writeFile(file, JSON.stringify({ data }));
+    await kubectl("patch", "configmap", name, "--type=merge", "--patch-file", file);
+  } finally {
+    await rm(dir, { recursive: true });
+  }
 }
 
 // run.sh restarts its port-forward when the old pod goes away, so the portal is

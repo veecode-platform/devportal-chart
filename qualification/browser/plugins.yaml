@@ -1,0 +1,18 @@
+# Plugins the browser job adds to the ones of the chart. A list in a values file replaces the
+# list of the chart, so run.sh writes both together.
+- package: 'oci://quay.io/veecode/backstage-community-plugin-catalog-backend-module-keycloak:{{ "{{inherit}}" }}'
+  disabled: false
+  pluginConfig:
+    catalog:
+      providers:
+        keycloakOrg:
+          default:
+            baseUrl: http://keycloak:8080
+            loginRealm: rhdh
+            realm: rhdh
+            clientId: rhdh-client
+            clientSecret: ${KEYCLOAK_CLIENT_SECRET}
+            schedule:
+              frequency: {minutes: 1}
+              initialDelay: {seconds: 15}
+              timeout: {minutes: 1}

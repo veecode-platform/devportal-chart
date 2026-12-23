@@ -25,7 +25,8 @@ test.describe("Validate Sidebar Navigation Customization", () => {
     await uiHelper.openSidebar("Docs");
 
     await expect(guestPage).toHaveURL(/\/docs(\?|$)/u);
-    await uiHelper.verifyHeading("Documentation");
+    // No entity of this install has documentation, so the page shows its empty state.
+    await uiHelper.verifyText("No documentation available");
   });
 
   test("Verify Tech Radar sidebar navigation", async ({ guestPage }) => {

@@ -11,6 +11,9 @@
 >   `_veecode.tpl`), which gives the plugin installer the variable names of the portal.
 > - `templates/NOTES.txt`: the product name in the first line and the "Sign-in" section at the end.
 >
+> The qualification (`.github/workflows/qualification.yaml` and `qualification/`) installs `charts/rhdh` on this branch:
+> it reads the pins from `image` and `catalogIndex.image`, and takes the previous chart from the `chart-v*` tags.
+>
 > The rest of this page describes the 3.x chart, `charts/backstage`, which stays on `main`.
 
 This repository is a VeeCode fork of

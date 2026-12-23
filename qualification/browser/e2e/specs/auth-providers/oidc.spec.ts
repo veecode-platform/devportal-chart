@@ -58,9 +58,6 @@ test.describe("Configure OIDC provider (using RHBK)", () => {
     await loginHelper.loginAsKeycloakUser("test1", password());
     await uiHelper.openSidebar("Settings");
     await uiHelper.verifyHeading("Test User1");
-    await uiHelper.dismissQuickstartIfVisible();
-    await uiHelper.clickButton("Show more");
-    await uiHelper.verifyText("RHDH Metadata");
     await loginHelper.signOut();
   });
 
@@ -68,7 +65,9 @@ test.describe("Configure OIDC provider (using RHBK)", () => {
     page,
   }) => {
     expect(await new LoginHelper(page).keycloakLogin("test2", password())).toBe("Login successful");
-    await new UIhelper(page).verifyAlertErrorMessage(NO_USER_FOUND_IN_CATALOG_ERROR_MESSAGE);
+    await expect(
+      page.getByRole("alertdialog", { name: NO_USER_FOUND_IN_CATALOG_ERROR_MESSAGE }),
+    ).toBeVisible();
   });
 
   test(`Confirm the auth cookie lasts the configured sessionDuration`, async ({

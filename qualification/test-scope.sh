@@ -29,32 +29,30 @@ PATH="$TMP/bin:$PATH"
 
 git_in() { git -C "$REPO" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=test -c user.email=test@example.test "$@"; }
 
-mkdir -p "$REPO/charts/backstage" "$REPO/qualification" "$REPO/.github/workflows" "$REPO/docs"
-cat > "$REPO/charts/backstage/Chart.yaml" <<EOF
+mkdir -p "$REPO/charts/rhdh" "$REPO/qualification" "$REPO/.github/workflows" "$REPO/docs"
+cat > "$REPO/charts/rhdh/Chart.yaml" <<EOF
 apiVersion: v2
 name: devportal
-version: 1.0.4
-appVersion: 3.0.3
+version: 4.0.0-rc.5
+appVersion: 4.0.0-rc.5
 EOF
-cat > "$REPO/charts/backstage/values.yaml" <<EOF
-global:
-  host: example.test
-  catalogIndex:
-    image:
-      registry: quay.io
-      repository: veecode/plugin-catalog-index@sha256
-      tag: "$(hex a)"
-upstream:
-  backstage:
-    image:
-      registry: docker.io
-      repository: veecode/devportal
-      tag: 3.0.3
-      digest: $OLD_DIGEST
-      pullPolicy: IfNotPresent
+cat > "$REPO/charts/rhdh/values.yaml" <<EOF
+host: example.test
+image:
+  registry: docker.io
+  repository: veecode/devportal
+  tag: 4.0.0-rc.5
+  digest: $OLD_DIGEST
+  pullPolicy: IfNotPresent
+catalogIndex:
+  image:
+    registry: quay.io
+    repository: veecode/plugin-catalog-index
+    tag: 4.0.0-rc.5
+    digest: sha256:$(hex a)
 EOF
-printf '{"tag":"3.0.3","digest":"%s"}\n' "$OLD_DIGEST" > "$REPO/charts/backstage/values.schema.json"
-echo "generated readme" > "$REPO/charts/backstage/README.md"
+printf '{"tag":"4.0.0-rc.5","digest":"%s"}\n' "$OLD_DIGEST" > "$REPO/charts/rhdh/values.schema.json"
+echo "generated readme" > "$REPO/charts/rhdh/README.md"
 echo "#!/usr/bin/env bash" > "$REPO/qualification/sequence.sh"
 echo "name: Qualification" > "$REPO/.github/workflows/qualification.yaml"
 echo "notes" > "$REPO/docs/notes.md"
@@ -65,19 +63,19 @@ BASE=$(git_in rev-parse HEAD)
 
 # The image moves the way a release pull request moves it: version, tag, digest, schema defaults.
 move_image() {
-  yq -i '.version = "1.0.5" | .appVersion = "3.0.4"' "$REPO/charts/backstage/Chart.yaml"
-  yq -i ".upstream.backstage.image.tag = \"3.0.4\" | .upstream.backstage.image.digest = \"$NEW_DIGEST\"" "$REPO/charts/backstage/values.yaml"
-  printf '{"tag":"3.0.4","digest":"%s"}\n' "$NEW_DIGEST" > "$REPO/charts/backstage/values.schema.json"
+  yq -i '.version = "4.0.0-rc.6" | .appVersion = "4.0.0-rc.6"' "$REPO/charts/rhdh/Chart.yaml"
+  yq -i ".image.tag = \"4.0.0-rc.6\" | .image.digest = \"$NEW_DIGEST\"" "$REPO/charts/rhdh/values.yaml"
+  printf '{"tag":"4.0.0-rc.6","digest":"%s"}\n' "$NEW_DIGEST" > "$REPO/charts/rhdh/values.schema.json"
 }
-move_image_digest() { yq -i ".upstream.backstage.image.digest = \"$NEW_DIGEST\"" "$REPO/charts/backstage/values.yaml"; }
-move_image_registry() { yq -i '.upstream.backstage.image.registry = "quay.io"' "$REPO/charts/backstage/values.yaml"; }
-move_index() { yq -i ".global.catalogIndex.image.tag = \"$(hex d)\"" "$REPO/charts/backstage/values.yaml"; }
+move_image_digest() { yq -i ".image.digest = \"$NEW_DIGEST\"" "$REPO/charts/rhdh/values.yaml"; }
+move_image_registry() { yq -i '.image.registry = "quay.io"' "$REPO/charts/rhdh/values.yaml"; }
+move_index() { yq -i ".catalogIndex.image.digest = \"sha256:$(hex d)\"" "$REPO/charts/rhdh/values.yaml"; }
 touch_qualification_file() { echo "# changed" >> "$REPO/qualification/sequence.sh"; }
 touch_workflow() { echo "# changed" >> "$REPO/.github/workflows/qualification.yaml"; }
 touch_unrelated() {
   echo "more notes" >> "$REPO/docs/notes.md"
-  yq -i '.global.host = "other.example.test"' "$REPO/charts/backstage/values.yaml"
-  yq -i '.version = "1.0.5"' "$REPO/charts/backstage/Chart.yaml"
+  yq -i '.host = "other.example.test"' "$REPO/charts/rhdh/values.yaml"
+  yq -i '.version = "4.0.0-rc.6"' "$REPO/charts/rhdh/Chart.yaml"
 }
 
 # $1 case name, $2 what to run on the branch, $3 script, $4 expected exit status, $5 expected
@@ -115,7 +113,7 @@ check scope-qualification-and-chart-changed "touch_unrelated touch_qualification
 check scope-workflow-changed touch_workflow pr-scope.sh 0 qualification "No pin moved, and the qualification changed." any
 check scope-nothing-changed touch_unrelated pr-scope.sh 0 nothing "nor the qualification changed" any
 
-check prior-image-only move_image prior-qualification.sh 1 "" "no image qualification on main" asked
+check prior-image-only move_image prior-qualification.sh 1 "" "no image qualification on veecode/release-2.1" asked
 check prior-index-only move_index prior-qualification.sh 1 "" "re-pins the catalog index" not-asked
 check prior-image-and-index "move_image move_index" prior-qualification.sh 1 "" "re-pins the catalog index" not-asked
 
