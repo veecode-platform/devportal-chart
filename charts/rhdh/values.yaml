@@ -460,10 +460,17 @@ envOverride: []
 # -- Extra environment variables appended after the system env vars.
 # A list in your values replaces this one: repeat the entries you need.
 extraEnv:
-  # The image starts global-agent (corporate proxy), which by default replaces the agent of every request and drops the
-  # certificate authority that a client passes. The Kubernetes getsecret module, which takes the token of a cluster from a
-  # Secret, then fails with "unable to verify the first certificate". false keeps the agent that each client brings; the
-  # requests without an agent of their own still go through HTTP(S)_PROXY.
+  # Outbound proxy: from the image 4.0.0-rc.6 on, the portal ignores HTTP_PROXY and HTTPS_PROXY unless NODE_USE_ENV_PROXY
+  # is "1", and does not warn. Set them together, here:
+  #   - {name: NODE_USE_ENV_PROXY, value: "1"}
+  #   - {name: HTTP_PROXY, value: "http://proxy.example.com:3128"}
+  #   - {name: HTTPS_PROXY, value: "http://proxy.example.com:3128"}
+  #   - {name: NO_PROXY, value: "localhost,127.0.0.1,.svc,.cluster.local,<IP address of the Kubernetes API>"}
+  # The plugin installer needs HTTPS_PROXY and NO_PROXY in dynamicPlugins.initContainer.extraEnv, without
+  # NODE_USE_ENV_PROXY. A proxy on a port other than 443 or 6443 also needs global.veecode.networkPolicy.egress.
+  #
+  # Only for images up to 4.0.0-rc.5, which start global-agent for the proxy: without it, the Kubernetes getsecret module
+  # fails with "unable to verify the first certificate". Later images do not read it.
   - name: GLOBAL_AGENT_FORCE_GLOBAL_AGENT
     value: "false"
   # --no-node-snapshot is what the image sets (the scaffolder needs it); this variable replaces that one, so it is
