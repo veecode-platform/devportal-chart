@@ -484,7 +484,7 @@ envFromOverride: []
 # Accepts raw Kubernetes envFrom entries (configMapRef, secretRef, prefix).
 extraEnvFrom:
   - secretRef:
-      name: veecode-runtime-secrets # 1.1.3: upstream.backstage.extraEnvVarsSecrets
+      name: veecode-runtime-secrets  # 1.1.3: upstream.backstage.extraEnvVarsSecrets
 # - configMapRef:
 #     name: my-config
 # - secretRef:
@@ -647,7 +647,7 @@ workload:
     annotations: {}
 # -- ServiceAccount configuration.
 serviceAccount:
-  create: true # 1.1.3: upstream.serviceAccount.create true (o RBAC do Kubernetes depende dela)
+  create: true  # 1.1.3: upstream.serviceAccount.create true (o RBAC do Kubernetes depende dela)
   automount: true
   # -- Additional labels for the ServiceAccount.
   labels: {}
@@ -853,7 +853,7 @@ openshift:
   # -- OpenShift Route configuration.
   route:
     annotations: {}
-    enabled: false # 1.1.3: route.enabled false
+    enabled: false  # 1.1.3: route.enabled false
     host: "{{ .Values.host }}"
     path: "/"
     wildcardPolicy: "None"
@@ -870,7 +870,7 @@ openshift:
 
 # -- Built-in PostgreSQL database (bitnami subchart).
 postgresql:
-  enabled: false # 1.1.3: banco externo, credenciais no Secret veecode-runtime-secrets
+  enabled: false  # 1.1.3: banco externo, credenciais no Secret veecode-runtime-secrets
   postgresqlDataDir: "/var/lib/pgsql/data/userdata"
   serviceBindings:
     enabled: true
@@ -957,7 +957,7 @@ metrics:
 
 # -- Built-in Intelligent Assistant feature configuration.
 intelligentAssistant:
-  enabled: false # 1.1.3: global.lightspeed.enabled false
+  enabled: false  # 1.1.3: global.lightspeed.enabled false
   # -- Intelligent Assistant dynamic plugin packages.
   plugins:
     - package: 'ref://red-hat-developer-hub-backstage-plugin-intelligent-assistant'
