@@ -1,0 +1,49 @@
+{
+  "plugin.quickstart": {
+    "en": {
+      "header.title": "Let's get you started with VeeCode DevPortal",
+      "steps.learnAboutCatalog.title": "Explore the catalog",
+      "steps.learnAboutCatalog.description": "See the organization's components, systems and APIs, and who owns each one.",
+      "steps.learnAboutCatalog.ctaTitle": "Open the catalog",
+      "steps.exploreSelfServiceTemplates.title": "Create from a template",
+      "steps.exploreSelfServiceTemplates.description": "Use self-service to create a new project or register an existing one.",
+      "steps.exploreSelfServiceTemplates.ctaTitle": "See the templates",
+      "steps.managePlugins.title": "Install plugins",
+      "steps.managePlugins.description": "Look in the Marketplace for what the portal is missing and install it from the screen.",
+      "steps.managePlugins.ctaTitle": "Open the Marketplace",
+      "steps.findAllLearningPaths.title": "Read the DevPortal guide",
+      "steps.findAllLearningPaths.description": "The official documentation explains installation, plugins and RBAC.",
+      "steps.findAllLearningPaths.ctaTitle": "Open the guide"
+    },
+    "pt": {
+      "header.title": "Comece a usar o VeeCode DevPortal",
+      "header.subtitle": "Alguns passos rápidos para conhecer o portal",
+      "button.quickstart": "Primeiros passos",
+      "button.openQuickstartGuide": "Abrir o guia de primeiros passos",
+      "button.closeDrawer": "Fechar",
+      "button.gotIt": "Entendi",
+      "snackbar.helpPrompt": "Precisa de ajuda? Abra o guia de primeiros passos pelo ícone (?) do cabeçalho.",
+      "footer.progress": "{{progress}}% concluído",
+      "footer.notStarted": "Não iniciado",
+      "footer.hide": "Ocultar",
+      "content.loading": "Carregando",
+      "content.emptyState.title": "Não há guia de primeiros passos para o seu papel.",
+      "item.expandAriaLabel": "Expandir {{title}}",
+      "item.collapseAriaLabel": "Recolher {{title}}",
+      "item.expandButtonAriaLabel": "Expandir item",
+      "item.collapseButtonAriaLabel": "Recolher item",
+      "steps.learnAboutCatalog.title": "Conheça o catálogo",
+      "steps.learnAboutCatalog.description": "Veja os componentes, sistemas e APIs da organização e quem é dono de cada um.",
+      "steps.learnAboutCatalog.ctaTitle": "Abrir o catálogo",
+      "steps.exploreSelfServiceTemplates.title": "Crie a partir de um template",
+      "steps.exploreSelfServiceTemplates.description": "Use o self-service para criar um projeto novo ou registrar um que já existe.",
+      "steps.exploreSelfServiceTemplates.ctaTitle": "Ver os templates",
+      "steps.managePlugins.title": "Instale plugins",
+      "steps.managePlugins.description": "Procure no Marketplace o que falta no portal e instale pela tela.",
+      "steps.managePlugins.ctaTitle": "Abrir o Marketplace",
+      "steps.findAllLearningPaths.title": "Leia o guia do DevPortal",
+      "steps.findAllLearningPaths.description": "A documentação oficial explica a instalação, os plugins e o RBAC.",
+      "steps.findAllLearningPaths.ctaTitle": "Abrir o guia"
+    }
+  }
+}

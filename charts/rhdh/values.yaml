@@ -77,6 +77,16 @@ extraDeploy:
     data:
       rbac-policy.csv: |
         {{- .Files.Get "files/veecode/rbac-policy.csv" | nindent 4 }}
+  - |
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: veecode-translations
+      labels:
+        {{- include "rhdh.labels" . | nindent 4 }}
+    data:
+      translations.json: |
+        {{- .Files.Get "files/veecode/translations.json" | nindent 4 }}
   # The version that the About page shows. It is the version of this chart, so an approved candidate becomes the final
   # version without a new image. The image has its own file, with the version it was built with.
   - |
@@ -252,30 +262,44 @@ appConfig:
           links:
             - url: '{{ .Values.global.veecode.support.docsUrl }}'
               title: GitHub Issues
+    # The guides of the Quickstart drawer. The *Key entries are translated by files/veecode/translations.json (i18n.overrides);
+    # the plain text is what shows without that file. In a guide of your own, leave the *Key entries out.
     quickstart:
       - title: Conheça o catálogo
+        titleKey: steps.learnAboutCatalog.title
         icon: Catalog
         description: Veja os componentes, sistemas e APIs da organização e quem é dono de cada um.
+        descriptionKey: steps.learnAboutCatalog.description
         cta:
           text: Abrir o catálogo
+          textKey: steps.learnAboutCatalog.ctaTitle
           link: /catalog
       - title: Crie a partir de um template
+        titleKey: steps.exploreSelfServiceTemplates.title
         icon: SelfService
         description: Use o self-service para criar um projeto novo ou registrar um que já existe.
+        descriptionKey: steps.exploreSelfServiceTemplates.description
         cta:
           text: Ver os templates
+          textKey: steps.exploreSelfServiceTemplates.ctaTitle
           link: /create
       - title: Instale plugins
+        titleKey: steps.managePlugins.title
         icon: Plugins
         description: Procure no Marketplace o que falta no portal e instale pela tela.
+        descriptionKey: steps.managePlugins.description
         cta:
           text: Abrir o Marketplace
+          textKey: steps.managePlugins.ctaTitle
           link: /marketplace
       - title: Leia o guia do DevPortal
+        titleKey: steps.findAllLearningPaths.title
         icon: Learning
         description: A documentação oficial explica a instalação, os plugins e o RBAC.
+        descriptionKey: steps.findAllLearningPaths.description
         cta:
           text: Abrir o guia
+          textKey: steps.findAllLearningPaths.ctaTitle
           link: https://docs.platform.vee.codes/devportal/intro
     # One list per installation: it replaces the list of the image, and a list in your values replaces this one.
     # Only extensions of plugins that this chart or the catalog index enables by default.
@@ -291,6 +315,9 @@ appConfig:
       # when the drawer opens.
       - app-root-wrapper:app/drawer
       - app-root-wrapper:app/global-header
+      # Opens the Quickstart drawer by itself at the first visit, over the right side of the home page. Off: the drawer
+      # starts closed and opens from the help menu (?) of the header. Remove this line to have it back.
+      - app-root-element:app/quickstart-init: false
       - translation:app/global-header-translations
       - translation:app/veecode-homepage
       # Languages offered in Settings. Our plugins have Portuguese; Red Hat's texts stay in English.
@@ -316,6 +343,12 @@ appConfig:
       - sidebar-item:app/rbac:
           config:
             title: '{{ include "veecode.rbacMenuTitle" . }}'
+  # Texts of the portal by language. A list in your values replaces this one.
+  i18n:
+    overrides:
+      # files/veecode/translations.json, mounted from the ConfigMap veecode-translations: the Quickstart drawer with our
+      # product name, in English and Portuguese.
+      - /opt/app-root/src/veecode-translations/translations.json
   backend:
     baseUrl: 'https://{{- include "rhdh.hostname" . }}'
     cors:
@@ -674,6 +707,9 @@ extraVolumes:
   - name: veecode-rbac
     configMap:
       name: veecode-rbac
+  - name: veecode-translations
+    configMap:
+      name: veecode-translations
   - name: veecode-version
     configMap:
       name: veecode-version
@@ -684,6 +720,9 @@ extraVolumeMounts:
     mountPath: /devportal-data
   - name: veecode-rbac
     mountPath: /opt/app-root/src/veecode-rbac
+    readOnly: true
+  - name: veecode-translations
+    mountPath: /opt/app-root/src/veecode-translations
     readOnly: true
   - name: veecode-version
     mountPath: /opt/app-root/src/devportal.json
