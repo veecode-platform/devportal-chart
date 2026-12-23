@@ -2,12 +2,13 @@
 
 > **4.x line.** The product chart is `charts/rhdh`, from Red Hat's `charts/rhdh` 3.4.23 at commit
 > `f284e128f771e665b55dc7e80148a07cbd983c49` (branch `release-2.1`). What differs: `Chart.yaml` (identity and lineage),
-> `values.yaml` (default values only), `files/veecode/` (logos, the guest sign-in config, the default RBAC policy and the
-> Learning Paths list, which the portal reads from this repository at the tag of the chart version) and a notice at the top of
+> `values.yaml` (default values only), `files/veecode/` (logos, the guest sign-in config, the default RBAC policy, the
+> translations of the Quickstart drawer and the Learning Paths list, which the portal reads from this repository at the tag of the chart version) and a notice at the top of
 > the README. `templates/_veecode.tpl` is a new file. Two templates of Red Hat change:
 >
-> - `templates/_backstage-pod-template.tpl`: one line, the `checksum/veecode-auth` annotation, so that a change of
->   `global.veecode.guestAuth` restarts the pod.
+> - `templates/_backstage-pod-template.tpl`: two lines. The `checksum/veecode-auth` annotation, so that a change of
+>   `global.veecode.guestAuth` restarts the pod; and the `record-portal-environment` init container (defined in
+>   `_veecode.tpl`), which gives the plugin installer the variable names of the portal.
 > - `templates/NOTES.txt`: the product name in the first line and the "Sign-in" section at the end.
 >
 > The rest of this page describes the 3.x chart, `charts/backstage`, which stays on `main`.

@@ -148,6 +148,7 @@ spec:
     {{- include "common.tplvalues.render" (dict "value" . "context" $) | nindent 4 }}
     {{- end }}
     # --- System init containers (hardcoded) ---
+    {{- include "veecode.portalEnvironment" . | nindent 4 }}
     - name: install-dynamic-plugins
       image: {{ include "rhdh.image" . }}
       imagePullPolicy: {{ .Values.image.pullPolicy | quote }}

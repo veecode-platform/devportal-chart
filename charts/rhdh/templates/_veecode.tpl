@@ -31,3 +31,87 @@ configuration file other than veecode-auth may turn them on, and then the item s
 {{- range .Values.extraAppConfig }}{{ if ne (toString .configMapRef) "veecode-auth" }}{{ $hide = false }}{{ end }}{{ end -}}
 {{- if not $hide }}RBAC{{ end -}}
 {{- end -}}
+
+{{/*
+Init container that records, for the notice of the plugin installer, the names of the environment variables and the
+configuration keys of the portal container. The installer runs without them. It writes names, never values, to the
+devportal-init volume. Same env, envFrom, configuration files and mounts as backstage-backend; the variables that the pod
+template sets by itself go with a placeholder, because only their names are recorded. It never stops the pod: see
+missing-variables.js in the image. An image without that script skips it.
+*/}}
+{{- define "veecode.portalEnvironment" -}}
+{{- $installDir := "/opt/app-root/src" -}}
+- name: record-portal-environment
+  image: {{ include "rhdh.image" . }}
+  imagePullPolicy: {{ .Values.image.pullPolicy | quote }}
+  {{- with .Values.containerSecurityContext }}
+  securityContext:
+    {{- include "common.tplvalues.render" (dict "value" . "context" $) | nindent 4 }}
+  {{- end }}
+  command:
+    - /bin/sh
+    - -c
+    - '[ ! -f missing-variables.js ] || node missing-variables.js record "$@" || true'
+    - record
+  args:
+    {{- if .Values.argsOverride }}
+    {{- range .Values.argsOverride }}
+    - {{ . | quote }}
+    {{- end }}
+    {{- else }}
+    - "--config"
+    - "dynamic-plugins-root/app-config.dynamic-plugins.yaml"
+    {{- if .Values.appConfig }}
+    - "--config"
+    - "{{ $installDir }}/app-config-from-configmap.yaml"
+    {{- end }}
+    {{- range .Values.extraAppConfig }}
+    - "--config"
+    - "{{ $installDir }}/{{ .filename }}"
+    {{- end }}
+    {{- range .Values.extraArgs }}
+    - {{ . | quote }}
+    {{- end }}
+    {{- end }}
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+  {{- if or .Values.envFromOverride .Values.extraEnvFrom }}
+  envFrom:
+    {{- include "common.tplvalues.render" (dict "value" (.Values.envFromOverride | default .Values.extraEnvFrom) "context" $) | nindent 4 }}
+  {{- end }}
+  env:
+    {{- if .Values.envOverride }}
+    {{- include "common.tplvalues.render" (dict "value" .Values.envOverride "context" $) | nindent 4 }}
+    {{- else }}
+    - {name: APP_CONFIG_backend_listen_port, value: "set by the chart"}
+    {{- if .Values.auth.backend.enabled }}
+    - {name: BACKEND_SECRET, value: "set by the chart"}
+    {{- end }}
+    {{- if or .Values.postgresql.enabled .Values.externalDatabase.host }}
+    {{- range list "POSTGRES_HOST" "POSTGRES_PORT" "POSTGRES_USER" "POSTGRES_PASSWORD" }}
+    - {name: {{ . }}, value: "set by the chart"}
+    {{- end }}
+    {{- end }}
+    {{- with .Values.extraEnv }}
+    {{- include "common.tplvalues.render" (dict "value" . "context" $) | nindent 4 }}
+    {{- end }}
+    {{- end }}
+    - {name: DEVPORTAL_RECORD_DIR, value: /devportal-init}
+  volumeMounts:
+    - {name: devportal-init, mountPath: /devportal-init}
+    {{- if .Values.appConfig }}
+    - name: backstage-app-config
+      mountPath: "{{ $installDir }}/app-config-from-configmap.yaml"
+      subPath: app-config.yaml
+    {{- end }}
+    {{- range .Values.extraAppConfig }}
+    - name: {{ .configMapRef }}
+      mountPath: "{{ $installDir }}/{{ .filename }}"
+      subPath: {{ .filename }}
+    {{- end }}
+    {{- with .Values.extraVolumeMounts }}
+    {{- include "common.tplvalues.render" (dict "value" . "context" $) | nindent 4 }}
+    {{- end }}
+  workingDir: {{ $installDir }}
+{{- end -}}
