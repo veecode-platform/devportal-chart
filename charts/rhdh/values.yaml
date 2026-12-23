@@ -77,6 +77,18 @@ extraDeploy:
     data:
       rbac-policy.csv: |
         {{- .Files.Get "files/veecode/rbac-policy.csv" | nindent 4 }}
+  # The version that the About page shows. It is the version of this chart, so an approved candidate becomes the final
+  # version without a new image. The image has its own file, with the version it was built with.
+  - |
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: veecode-version
+      labels:
+        {{- include "rhdh.labels" . | nindent 4 }}
+    data:
+      devportal.json: |
+        {{- dict "version" .Chart.Version | toPrettyJson | nindent 4 }}
   - |
     {{- if .Values.kubernetesPlugin.rbac.enabled }}
     {{- $sa := default (include "rhdh.serviceAccountName" .) .Values.kubernetesPlugin.rbac.serviceAccountName }}
@@ -662,6 +674,9 @@ extraVolumes:
   - name: veecode-rbac
     configMap:
       name: veecode-rbac
+  - name: veecode-version
+    configMap:
+      name: veecode-version
 # -- Additional volume mounts to add to the main container. These are ADDED to
 # system-required mounts, never replacing them.
 extraVolumeMounts:
@@ -669,6 +684,10 @@ extraVolumeMounts:
     mountPath: /devportal-data
   - name: veecode-rbac
     mountPath: /opt/app-root/src/veecode-rbac
+    readOnly: true
+  - name: veecode-version
+    mountPath: /opt/app-root/src/devportal.json
+    subPath: devportal.json
     readOnly: true
 # -- Additional sidecar containers. These are ADDED to system containers
 # (e.g. Lightspeed Core sidecar), never replacing them.
