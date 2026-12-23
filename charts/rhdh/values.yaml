@@ -376,6 +376,17 @@ appConfig:
       runIn: local
     publisher:
       type: local
+  search:
+    collators:
+      # Indexing of the documentation for the search. The default of the plugin runs 3 s after the start, when the catalog
+      # is still empty, and then every 10 minutes. With techdocs.builder local, a document enters the search only after
+      # someone opens it for the first time, so the interval is also how long that takes. Each run reads the index of every
+      # document again: with hundreds of them, raise the frequency.
+      techdocs:
+        schedule:
+          initialDelay: {seconds: 30}
+          frequency: {minutes: 2}
+          timeout: {minutes: 15}
   # RBAC: only takes effect with permission.enabled: true, which the chart leaves off.
   permission:
     rbac:
