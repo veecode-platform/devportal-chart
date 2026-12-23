@@ -98,7 +98,7 @@ release newer than the candidate. Its package is downloaded and checked the same
 |---|---|
 | Decide what the run qualifies | Runs the two tests above, compares the pull request with its base (`pr-scope.sh`), and outputs whether to run and whether the run is a self-test. A dispatch or the nightly always runs; for an image, it also resolves the tag to the digest both jobs install. |
 | Sequence on KinD | Runs `sequence.sh`, described below. Uploads `qualification-sequence`, which holds the summary table, the logs, and the API responses of every step. |
-| Browser on KinD | Runs `browser/run.sh`, then runs the two vulnerability scans below. Uploads `qualification-browser` (the Playwright report, traces, screenshots, and the cluster logs) and `qualification-scan` (`trivy.json` and `scan-summary.md` of the image, and `face-defaults/` with one report per plugin artifact). |
+| Browser on KinD | Runs `browser/run.sh`, then runs the three vulnerability scans below. Uploads `qualification-browser` (the Playwright report, traces, screenshots, and the cluster logs) and `qualification-scan` (`trivy.json` and `scan-summary.md` of the image, `os/` with the scan of its operating-system packages, and `face-defaults/` with one report per plugin artifact). |
 | Qualification | Passes only when every job the run decided on succeeded. |
 
 ## What the sequence asserts
@@ -210,7 +210,7 @@ PostgreSQL and a Keycloak whose realm and users the run creates. It then runs th
 Keycloak with the upstream library's `LoginHelper`. Guest sign-in is off by default, so
 `browser/values-oidc.yaml` sets `global.veecode.guestAuth.enabled: true`. The exit code of `run.sh` is the result.
 
-The two scans follow the specs and run even when they fail.
+The three scans follow the specs and run even when they fail.
 
 ## The vulnerability scans
 
@@ -234,6 +234,14 @@ job fails on:
 `MODE=report` runs the same scan and exits 0 whatever it finds; only a scan that did not run
 still fails. The exceptions live in
 [`.trivyignore.yaml`](../.trivyignore.yaml), which explains the fields.
+
+**The operating-system scan** (`scan/os-packages.sh`) scans the RPM packages of the same image with
+Grype, at the version and checksum pinned in the script. Trivy cannot answer for them: its database
+has no Red Hat advisories for RHEL 10, so it reports 0 findings. The rule and the exception file
+are the ones of the image scan: only a critical with a fix, an expired exception or an invalid
+exception file blocks, and high findings go to the summary. A Red Hat image on which Grype finds
+no RPM at all fails as "not assessed" (exit 3), in both modes. The step downloads the Grype
+database (about 240 MB) on each run.
 
 **The face-default scan** (`scan/face-defaults.sh`) scans the plugin artifacts that leave the
 image. It reads `dynamic-plugins.default.yaml` of the catalog index the chart pins

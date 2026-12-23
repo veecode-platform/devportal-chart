@@ -300,6 +300,18 @@ jobs:
           image=$(helm show values "$CHART" | yq '.upstream.backstage.image | .registry + "/" + .repository + "@" + .digest')
           qualification/scan/run.sh "$image"
 
+      - name: Scan the operating-system packages of the candidate image
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
+        env:
+          CHART: ${{ steps.candidate.outputs.chart }}
+          MODE: ${{ needs.scope.outputs.self_test == 'true' && 'report' || 'block' }}
+          OUT: ${{ runner.temp }}/scan/os
+        run: |
+          set -euo pipefail
+          image=$(helm show values "$CHART" | yq '(.image // .upstream.backstage.image) | .registry + "/" + .repository + "@" + .digest')
+          qualification/scan/os-packages.sh "$image"
+
       - name: Set up skopeo
         run: command -v skopeo || { sudo apt-get update && sudo apt-get install -y skopeo; }
 
@@ -326,7 +338,7 @@ jobs:
         env:
           SCAN_OUT: ${{ runner.temp }}/scan
         run: |
-          for summary in "$SCAN_OUT/scan-summary.md" "$SCAN_OUT/face-defaults/summary.md"; do
+          for summary in "$SCAN_OUT/scan-summary.md" "$SCAN_OUT/os/os-packages-summary.md" "$SCAN_OUT/face-defaults/summary.md"; do
             if [ -f "$summary" ]; then
               cat "$summary" >> "$GITHUB_STEP_SUMMARY"
               echo >> "$GITHUB_STEP_SUMMARY"
