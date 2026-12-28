@@ -81,4 +81,35 @@ expect "face defaults records the artifact that could not be scanned" 0 grep -q 
 expect "face defaults exits 0 when the index file is missing" 0 env OUT="$work/face-missing" "${reporting[@]}" "$face" "$work/missing.yaml"
 expect "face defaults says that nothing was scanned" 0 grep -q 'Not scanned: the index file dynamic-plugins.default.yaml could not be read' "$work/face-missing/summary.md"
 
+# os-packages.sh, with Grype reports built here: SEVERITY and FIX STATE of the only finding.
+os=$here/os-packages.sh
+grype_report() {
+  jq -n --arg digest "${image##*@}" --arg severity "$1" --arg state "$2" --arg type "${3:-rpm}" '{
+    distro: {name: "redhat", version: "10.3"}, descriptor: {name: "grype", version: "fixture"},
+    source: {target: {manifestDigest: $digest, repoDigests: []}},
+    matches: [{artifact: {name: "openssl-libs", version: "1", type: $type},
+      vulnerability: {id: "CVE-2021-44906", severity: $severity, fix: {state: $state, versions: ["2"]}}, relatedVulnerabilities: []}]}'
+}
+grype_report Critical fixed >"$work/os-critical.json"
+grype_report Critical not-fixed >"$work/os-critical-no-fix.json"
+grype_report High fixed >"$work/os-high.json"
+grype_report Critical fixed npm >"$work/os-no-rpm.json"
+echo 'vulnerabilities: []' >"$work/ignore-none.yaml"
+none=(IGNOREFILE="$work/ignore-none.yaml")
+expect "os packages block on a critical with a fix" 1 env MODE=block "${none[@]}" GRYPE_REPORT="$work/os-critical.json" "$os" "$image"
+expect "os packages report does not fail on the same report" 0 env MODE=report "${none[@]}" GRYPE_REPORT="$work/os-critical.json" "$os" "$image"
+expect "os packages pass on a critical without a fix" 0 env MODE=block "${none[@]}" GRYPE_REPORT="$work/os-critical-no-fix.json" "$os" "$image"
+expect "os packages pass on a high with a fix" 0 env MODE=block "${none[@]}" GRYPE_REPORT="$work/os-high.json" "$os" "$image"
+expect "os packages list that high in the summary" 0 grep -q '^| High | 1 | 1 | 0 |$' "$OUT/os-packages-summary.md"
+expect "os packages pass when a live exception covers the critical" 0 env MODE=block IGNOREFILE="$fixtures/ignore-valid.yaml" GRYPE_REPORT="$work/os-critical.json" "$os" "$image"
+expect "os packages block on a high whose exception has expired" 1 env MODE=block IGNOREFILE="$fixtures/ignore-expired.yaml" GRYPE_REPORT="$work/os-high.json" "$os" "$image"
+expect "os packages block on an invalid exception file" 1 env MODE=block IGNOREFILE="$fixtures/ignore-missing-statement.yaml" GRYPE_REPORT="$work/os-high.json" "$os" "$image"
+expect "a Red Hat image with no RPM finding is not assessed" 3 env MODE=report "${none[@]}" GRYPE_REPORT="$work/os-no-rpm.json" "$os" "$image"
+expect "the summary says that it was not assessed" 0 grep -q 'Not assessed' "$OUT/os-packages-summary.md"
+expect "os packages refuse a report of another image" 2 env MODE=block "${none[@]}" GRYPE_REPORT="$work/os-high.json" "$os" "$other"
+mkdir "$work/grype"
+printf '#!/bin/sh\nexit 1\n' >"$work/grype/grype"
+chmod +x "$work/grype/grype"
+expect "os packages are not assessed when Grype fails" 3 env MODE=report "${none[@]}" GRYPE_BIN_DIR="$work/grype" "$os" "$image"
+
 exit $((failures > 0))
