@@ -115,3 +115,18 @@ missing-variables.js in the image. An image without that script skips it.
     {{- end }}
   workingDir: {{ $installDir }}
 {{- end -}}
+
+{{/*
+Source of the PG_* variables of the plugin installer, which reads the Marketplace selections from the database before the
+portal starts: the envFrom of the portal container. Every name gets a prefix that nothing reads, because the installer
+obeys variables that are meant for the portal (HTTPS_PROXY, NODE_OPTIONS, SKIP_INTEGRITY_CHECK). The command in
+dynamicPlugins.initContainer.commandOverride copies the five PG_* back.
+*/}}
+{{- define "veecode.installerEnvFrom" -}}
+{{- with .Values.envFromOverride | default .Values.extraEnvFrom -}}
+envFrom:
+  {{- range include "common.tplvalues.render" (dict "value" . "context" $) | fromYamlArray }}
+  - {{ merge (dict "prefix" (printf "PORTAL_ENV_%s" (.prefix | default ""))) . | toJson }}
+  {{- end }}
+{{- end }}
+{{- end -}}

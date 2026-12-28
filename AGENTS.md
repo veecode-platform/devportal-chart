@@ -20,6 +20,7 @@ for f in charts/rhdh/ci/*-values.yaml; do helm template t charts/rhdh -f "$f" > 
 python3 hack/check-image-pin.py charts/rhdh
 python3 hack/catalog-index-pin.py check
 python3 hack/test-catalog-index-pin.py
+python3 hack/test-chart-values.py
 pre-commit run --all-files   # needs helm-docs; regenerates README.md and values.schema.json
 ct lint --config ct-lint.yaml --target-branch main
 ```

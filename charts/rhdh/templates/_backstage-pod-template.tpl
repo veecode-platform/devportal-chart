@@ -173,6 +173,7 @@ spec:
         - {{ . | quote }}
         {{- end }}
       {{- end }}
+      {{- include "veecode.installerEnvFrom" . | nindent 6 }}
       env:
         - name: NPM_CONFIG_USERCONFIG
           value: /opt/app-root/src/.npmrc.dynamic-plugins

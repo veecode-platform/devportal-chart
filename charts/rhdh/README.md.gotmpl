@@ -2,6 +2,10 @@
 > (`charts/rhdh`, 3.4.23) with other default values: the DevPortal image, plugin catalog index, branding and screen.
 > The text below is Red Hat's documentation of that chart, with its own names, versions and defaults. VeeCode, not
 > Red Hat, supports this distribution. Read `values.yaml` for the defaults that apply here.
+>
+> **Database Secret.** The portal and its plugin installer read `PG_HOST`, `PG_PORT`, `PG_USER`, `PG_PASSWORD` and
+> `PG_DATABASE` from the Secrets in `extraEnvFrom`. The default is one Secret, `veecode-runtime-secrets`. To use another
+> name, set only `extraEnvFrom`.
 
 # RHDH Helm Chart for OpenShift and Kubernetes
 

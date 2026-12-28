@@ -482,6 +482,7 @@ extraEnv:
 envFromOverride: []
 # -- Extra envFrom entries appended to the container.
 # Accepts raw Kubernetes envFrom entries (configMapRef, secretRef, prefix).
+# The database Secret may have any name: list it here, once. The plugin installer takes the five PG_* from the same list.
 extraEnvFrom:
   - secretRef:
       name: veecode-runtime-secrets  # 1.1.3: upstream.backstage.extraEnvVarsSecrets
@@ -564,6 +565,7 @@ dynamicPlugins:
       - /bin/sh
       - -c
       - >-
+        for v in PG_HOST PG_PORT PG_USER PG_PASSWORD PG_DATABASE; do eval "[ -z \"\${PORTAL_ENV_$v+x}\" ] || export $v=\"\${$v-\$PORTAL_ENV_$v}\""; done;
         node regenerate-extensions-install.js --config app-config.yaml --config app-config.example.yaml --config app-config.example.production.yaml --config app-config-from-configmap.yaml && node merge-dynamic-plugins.js && cd /devportal-init && exec /opt/app-root/src/install-dynamic-plugins.sh /dynamic-plugins-root
     # -- Override the default arguments. Leave empty to use the defaults.
     argsOverride: []
@@ -571,15 +573,12 @@ dynamicPlugins:
     extraArgs: []
     # -- Extra environment variables appended after the system env vars
     # (NPM_CONFIG_USERCONFIG, MAX_ENTRY_SIZE, CATALOG_INDEX_IMAGE, etc.).
+    # The installer also gets PG_HOST, PG_PORT, PG_USER, PG_PASSWORD and PG_DATABASE from the same source as the portal
+    # (envFromOverride or extraEnvFrom), and nothing else from it. A PG_* set here wins.
     extraEnv:
       - {name: DEVPORTAL_DB_PATH, value: /devportal-init}
       - {name: DEVPORTAL_INSTALLER_CONFIG, value: /devportal-init/dynamic-plugins.yaml}
       - {name: DEVPORTAL_OPERATOR_CONFIG, value: /opt/app-root/src/dynamic-plugins.yaml}
-      - {name: PG_HOST, valueFrom: {secretKeyRef: {name: veecode-runtime-secrets, key: PG_HOST}}}
-      - {name: PG_PORT, valueFrom: {secretKeyRef: {name: veecode-runtime-secrets, key: PG_PORT}}}
-      - {name: PG_USER, valueFrom: {secretKeyRef: {name: veecode-runtime-secrets, key: PG_USER}}}
-      - {name: PG_PASSWORD, valueFrom: {secretKeyRef: {name: veecode-runtime-secrets, key: PG_PASSWORD}}}
-      - {name: PG_DATABASE, valueFrom: {secretKeyRef: {name: veecode-runtime-secrets, key: PG_DATABASE}}}
     # -- Additional volume mounts appended after the system mounts
     # (dynamic-plugins-root, npmrc, registry-auth, npmcacache, extensions-catalog, temp).
     extraVolumeMounts:
