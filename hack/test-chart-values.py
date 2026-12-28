@@ -5,6 +5,8 @@ Installer: the init container that installs the plugins must connect to the same
 name of the Secret in extraEnvFrom or envFromOverride, and must not read anything else from that Secret. The rendered
 command runs here in /bin/sh with the environment Kubernetes would build and a `node` that records it.
 
+Keys of the 1.x chart: Helm ignores keys it does not know, so the chart must refuse `upstream` and `global.dynamic`.
+
 Usage: hack/test-chart-values.py [chart directory]
 """
 import os
@@ -125,6 +127,24 @@ check_installer("a key the Secret does not have stays unset", {"extraEnvFrom": [
 extra = {"HTTPS_PROXY": "http://proxy:3128", "NODE_OPTIONS": "--max-old-space-size=9000", "SKIP_INTEGRITY_CHECK": "true"}
 seen = check_installer("a Secret with other variables", {"extraEnvFrom": [secret("mine")]}, {"mine": PG | extra}, PG)
 check("the installer does not read the other variables", not set(extra) & set(seen), sorted(set(extra) & set(seen)))
+
+
+
+def check_refused(name, values, key):
+    result = render(values)
+    message = f'The values have {key}, from'
+    check(name, result.returncode != 0 and message in result.stderr, result.stderr.strip()[-300:] or "the chart accepted it")
+
+
+check_refused("upstream is refused", {"upstream": {"backstage": {"replicas": 1}}}, '"upstream"')
+check_refused("an empty upstream is refused", {"upstream": {}}, '"upstream"')
+check_refused("global.dynamic is refused", {"global": {"dynamic": {"plugins": []}}}, '"global.dynamic"')
+check_refused("both are named", {"upstream": {}, "global": {"dynamic": {}}}, '"upstream" and "global.dynamic"')
+check_refused("a StatefulSet refuses them too", {"upstream": {}, "workload": {"kind": "StatefulSet"}}, '"upstream"')
+for name, values in {"null keys are accepted": {"upstream": None, "global": {"dynamic": None}},
+                     "other keys of global are accepted": {"global": {"host": "example.com"}}}.items():
+    result = render(values)
+    check(name, result.returncode == 0, result.stderr.strip()[-300:])
 
 print(f"{FAILURES} failure(s)")
 sys.exit(bool(FAILURES))

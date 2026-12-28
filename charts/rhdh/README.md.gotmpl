@@ -6,6 +6,9 @@
 > **Database Secret.** The portal and its plugin installer read `PG_HOST`, `PG_PORT`, `PG_USER`, `PG_PASSWORD` and
 > `PG_DATABASE` from the Secrets in `extraEnvFrom`. The default is one Secret, `veecode-runtime-secrets`. To use another
 > name, set only `extraEnvFrom`.
+>
+> **Values of the 1.x chart (DevPortal 3.x).** The chart stops with an error when the values have `upstream` or
+> `global.dynamic`, which it does not read. Convert the values with the migration guide from 3.x to 4.x first.
 
 # RHDH Helm Chart for OpenShift and Kubernetes
 

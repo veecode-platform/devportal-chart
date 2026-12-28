@@ -6,10 +6,11 @@
 > translations of the Quickstart drawer and the Learning Paths list, which the portal reads from this repository at the tag of the chart version) and a notice at the top of
 > the README. `templates/_veecode.tpl` is a new file. Two templates of Red Hat change:
 >
-> - `templates/_backstage-pod-template.tpl`: three lines. The `checksum/veecode-auth` annotation, so that a change of
+> - `templates/_backstage-pod-template.tpl`: four lines. The `checksum/veecode-auth` annotation, so that a change of
 >   `global.veecode.guestAuth` restarts the pod; the `record-portal-environment` init container (defined in
 >   `_veecode.tpl`), which gives the plugin installer the variable names of the portal; and the `envFrom` of the plugin
->   installer (`veecode.installerEnvFrom`), so that it reads the database of the portal whatever the name of the Secret.
+>   installer (`veecode.installerEnvFrom`), so that it reads the database of the portal whatever the name of the Secret;
+>   and `veecode.refuseOldValues`, which stops on `upstream` and `global.dynamic`, the keys of the 1.x chart.
 > - `templates/NOTES.txt`: the product name in the first line and the "Sign-in" section at the end.
 >
 > The qualification (`.github/workflows/qualification.yaml` and `qualification/`) installs `charts/rhdh` on this branch:

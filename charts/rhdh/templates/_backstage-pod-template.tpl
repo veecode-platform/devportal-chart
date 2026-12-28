@@ -1,4 +1,5 @@
 {{- define "rhdh.backstagePodTemplate" -}}
+{{- include "veecode.refuseOldValues" . -}}
 {{- $root := . -}}
 {{- $installDir := "/opt/app-root/src" -}}
 {{- $intelligentAssistant := include "rhdh.intelligentAssistant" $root | fromYaml -}}

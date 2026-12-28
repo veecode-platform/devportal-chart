@@ -130,3 +130,16 @@ envFrom:
   {{- end }}
 {{- end }}
 {{- end -}}
+
+{{/*
+Stops on values of the 1.x chart. Helm ignores keys that a chart does not know, so the portal would start without the
+configuration of the customer: no sign-in, none of their plugins.
+*/}}
+{{- define "veecode.refuseOldValues" -}}
+{{- $found := list -}}
+{{- if not (kindIs "invalid" .Values.upstream) }}{{ $found = append $found (quote "upstream") }}{{ end -}}
+{{- if not (kindIs "invalid" .Values.global.dynamic) }}{{ $found = append $found (quote "global.dynamic") }}{{ end -}}
+{{- if $found -}}
+{{- fail (printf "\n\nThe values have %s, from the devportal chart 1.x (DevPortal 3.x). Chart %s does not read these keys, and the portal would start without your configuration.\nConvert the values with the migration guide from 3.x to 4.x, remove these keys, and run helm again. With --reuse-values, pass the converted file with --reset-values instead.\n" (join " and " $found) .Chart.Version) -}}
+{{- end -}}
+{{- end -}}
