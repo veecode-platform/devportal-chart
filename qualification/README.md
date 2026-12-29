@@ -32,10 +32,11 @@ For pull requests, the sequence packages the chart directory before installing i
 
 Run `qualification/test-release-helpers.sh` for the release version and checksum fixtures. The tests use local `file://` inputs and do not dispatch the full qualification.
 
-Two more tests need no cluster and no network, and the first job of the workflow runs them on every run:
+Three more tests need no cluster and no network, and the first job of the workflow runs them on every run:
 
 - `qualification/test-scope.sh` builds throwaway repositories and checks what a pull request asks the qualification to do (see below) in the cases of an image change, of only its digest or only its registry, a catalog index change, both, a qualification file or the workflow only, a qualification file with other chart changes, a pin with a qualification file, and nothing, and that `prior-qualification.sh` refuses to skip a pull request that re-pins the catalog index.
 - `qualification/test-guest-check.sh` runs the sequence's guest sign-in check against a `curl` that answers like a portal with guest sign-in on and off, and against one whose connection is refused, and checks that the response it keeps holds no value under a key that ends in `token` or `Token`, camelCase or snake_case.
+- `qualification/test-native-arch.sh` runs the native arm64 check against canned answers of a cluster, and checks that it fails on an amd64 runner, node, container or image, on a registered x86 emulation, and on a container that was never measured.
 
 ## Run it
 
@@ -77,6 +78,8 @@ To qualify an image before any chart pins it, dispatch the workflow with its tag
 gh workflow run qualification.yaml -R veecode-platform/devportal-chart --ref veecode/release-2.1 -f image_tag=4.0.0-rc.6
 ```
 
+To qualify on arm64, add `-f architecture=arm64` to either dispatch; see [On arm64](#on-arm64).
+
 The run resolves the tag of `docker.io/veecode/devportal` to its digest once, in the first
 job, and both jobs install the chart at the dispatched ref with that digest. The chart gets the
 next version that is not published: the next candidate while the chart is a candidate (`4.0.0-rc.6`
@@ -97,10 +100,31 @@ yet. A 3.x chart is never the previous one, because its values have another layo
 
 | Job | What it does |
 |---|---|
-| Decide what the run qualifies | Runs the two tests above, compares the pull request with its base (`pr-scope.sh`), and outputs whether to run and whether the run is a self-test. A dispatch or the nightly always runs; for an image, it also resolves the tag to the digest both jobs install. |
+| Decide what the run qualifies | Runs `test-scope.sh`, `test-guest-check.sh` and `test-native-arch.sh`, compares the pull request with its base (`pr-scope.sh`), and outputs whether to run and whether the run is a self-test. A dispatch or the nightly always runs; for an image, it also resolves the tag to the digest both jobs install. |
 | Sequence on KinD | Runs `sequence.sh`, described below. Uploads `qualification-sequence`, which holds the summary table, the logs, and the API responses of every step. |
 | Browser on KinD | Runs `browser/run.sh`, then runs the three vulnerability scans below. Uploads `qualification-browser` (the Playwright report, traces, screenshots, and the cluster logs) and `qualification-scan` (`trivy.json` and `scan-summary.md` of the image, `os/` with the scan of its operating-system packages, and `face-defaults/` with one report per plugin artifact). |
 | Qualification | Passes only when every job the run decided on succeeded. |
+
+## On arm64
+
+`architecture=arm64` runs the sequence and the browser jobs on GitHub's `ubuntu-24.04-arm` runner. Pull
+requests, the nightly and a dispatch without the input run on amd64. What differs on arm64:
+
+- `native-arch.sh` proves that the run is native. Before the tests it checks `uname -m` of the runner,
+  the architecture the node reports, and that the kernel has no emulation of x86 registered in
+  `/proc/sys/fs/binfmt_misc`. While the tests run, it runs `uname -m` inside each container of the
+  namespace. After them it fails if anything was not arm64, if an image on the node is of another
+  architecture, or if the portal, the installer or the database was never measured. A container that
+  ends in a few seconds, such as `record-portal-environment`, may be covered by its image only; the
+  table in the job summary says which.
+- The vulnerability scans do not run, and the job summary says so.
+- The artifacts are `qualification-sequence-arm64` and `qualification-browser-arm64`. The names with no
+  suffix are the amd64 ones, so `prior-qualification.sh`, which reads `qualification-sequence`, never
+  takes an arm64 run as the qualification of a release pull request.
+- The workflow installs `yq`, which the arm64 runner lacks, at a pinned version and checksum.
+
+The plugin catalog index has one manifest, with no architecture, and holds only configuration files.
+`skopeo --override-arch amd64` reads the same index on both.
 
 ## What the sequence asserts
 
@@ -291,8 +315,8 @@ gh workflow run qualification.yaml -R veecode-platform/devportal-chart --ref BRA
 ```
 
 The run must go red, and only the job that the value breaks.
-A dispatch's concurrency group holds its ref, `chart_version`, `self_test` and `inject_failure`,
-so an injected run, a self-test and a full run of the same version never cancel each other.
+A dispatch's concurrency group holds its ref and all its inputs, so an injected run, a self-test, a
+full run and an arm64 run of the same version never cancel each other.
 
 The scan needs no injection: a dispatch without `self_test` of a chart whose
 image has a critical vulnerability with a fix goes red on the image scan step, and on nothing else.

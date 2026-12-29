@@ -230,7 +230,7 @@ PREV=$(previous_release "$CAND")
 [ -n "$PREV" ] || fail "no chart of the same major older than $CAND in $CHART_REPOSITORY"
 PREVIOUS_CHART=$(fetch_release "$PREV" "$OUT/previous")
 if [ "$SELF_TEST" = true ]; then RUN=self-test; else RUN=full; fi
-summary_header "Candidate devportal $CAND from $CANDIDATE_CHART, previous chart $PREV, $RUN run.$INJECTED A self-test reports as SKIP each check tagged with a change the candidate may lack: prestep-skip, marketplace-backend or catalog-fixes, described in qualification/README.md."
+summary_header "Candidate devportal $CAND from $CANDIDATE_CHART, previous chart $PREV, $RUN run on $(uname -m).$INJECTED A self-test reports as SKIP each check tagged with a change the candidate may lack: prestep-skip, marketplace-backend or catalog-fixes, described in qualification/README.md."
 
 setup_database
 serve_fixture

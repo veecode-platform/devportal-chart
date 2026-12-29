@@ -33,9 +33,17 @@ on:
           - missing-plugin
           - failed-sign-in
         default: none
+      architecture:
+        description: Runner that the sequence and the browser jobs use. An arm64 run proves that nothing was emulated, and skips the vulnerability scans, which read the amd64 image.
+        required: false
+        type: choice
+        options:
+          - amd64
+          - arm64
+        default: amd64
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.number || format('{0}-{1}-{2}-{3}-{4}-{5}', github.event_name, github.ref_name, inputs.chart_version, inputs.image_tag, inputs.self_test, inputs.inject_failure) }}
+  group: ${{ github.workflow }}-${{ github.event.number || format('{0}-{1}-{2}-{3}-{4}-{5}-{6}', github.event_name, github.ref_name, inputs.chart_version, inputs.image_tag, inputs.self_test, inputs.inject_failure, inputs.architecture) }}
   cancel-in-progress: true
 
 permissions:
@@ -60,11 +68,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Test the scope decision and the guest sign-in check
+      - name: Test the scope decision, the guest sign-in check and the native arm64 check
         run: |
           set -euo pipefail
           bash qualification/test-scope.sh
           bash qualification/test-guest-check.sh
+          bash qualification/test-native-arch.sh
 
       - name: Compare the pinned image, the pinned catalog index and the qualification files with the base
         id: decide
@@ -143,7 +152,7 @@ jobs:
     name: Sequence on KinD
     needs: scope
     if: needs.scope.outputs.run == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.architecture == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 90
     steps:
       - name: Checkout
@@ -164,6 +173,18 @@ jobs:
 
       - name: Set up skopeo
         run: command -v skopeo || { sudo apt-get update && sudo apt-get install -y skopeo; }
+
+      - name: Set up yq, which the arm64 runner lacks
+        if: inputs.architecture == 'arm64'
+        env:
+          VERSION: v4.54.3
+          SHA256: 89f69310b61b68d1245065a1241d1fc843f7a36cd6103ffd77ad987613bd1b67
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error --retry 3 --output "$RUNNER_TEMP/yq" \
+            "https://github.com/mikefarah/yq/releases/download/$VERSION/yq_linux_arm64"
+          echo "$SHA256  $RUNNER_TEMP/yq" | sha256sum --check --strict
+          sudo install -m 0755 "$RUNNER_TEMP/yq" /usr/local/bin/yq
 
       - name: Build the candidate chart of this pull request
         if: github.event_name == 'pull_request'
@@ -197,6 +218,12 @@ jobs:
         with:
           cluster_name: qualification
 
+      - name: Check that the runner and the node are native arm64, and watch the containers
+        if: inputs.architecture == 'arm64'
+        env:
+          KIND_NODE: qualification-control-plane
+        run: bash qualification/native-arch.sh start devportal "/tmp/qualification"
+
       - name: Previous chart, marketplace install, upgrade, broken package, restarts, rollback
         env:
           CANDIDATE_VERSION: ${{ inputs.chart_version }}
@@ -207,9 +234,22 @@ jobs:
           KIND_NODE: qualification-control-plane
         run: bash qualification/sequence.sh
 
+      - name: Prove that every container ran on native arm64
+        if: ${{ !cancelled() && inputs.architecture == 'arm64' }}
+        env:
+          KIND_NODE: qualification-control-plane
+        run: bash qualification/native-arch.sh verify "/tmp/qualification" backstage-backend install-dynamic-plugins postgres
+
       - name: Write the step summary
         if: always()
+        env:
+          ARCHITECTURE: ${{ inputs.architecture || 'amd64' }}
         run: |
+          printf '# Sequence on %s\n\n' "$ARCHITECTURE" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f /tmp/qualification/native-architecture.md ]; then
+            cat /tmp/qualification/native-architecture.md >> "$GITHUB_STEP_SUMMARY"
+            echo >> "$GITHUB_STEP_SUMMARY"
+          fi
           if [ -f /tmp/qualification/summary.md ]; then
             cat /tmp/qualification/summary.md >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -223,7 +263,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: qualification-sequence
+          name: qualification-sequence${{ inputs.architecture == 'arm64' && '-arm64' || '' }}
           path: /tmp/qualification
           retention-days: 14
 
@@ -231,7 +271,7 @@ jobs:
     name: Browser on KinD
     needs: scope
     if: needs.scope.outputs.run == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.architecture == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 90
     steps:
       - name: Checkout
@@ -258,6 +298,18 @@ jobs:
       - name: Create KinD cluster
         uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1.14.0
 
+      - name: Set up yq, which the arm64 runner lacks
+        if: inputs.architecture == 'arm64'
+        env:
+          VERSION: v4.54.3
+          SHA256: 89f69310b61b68d1245065a1241d1fc843f7a36cd6103ffd77ad987613bd1b67
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error --retry 3 --output "$RUNNER_TEMP/yq" \
+            "https://github.com/mikefarah/yq/releases/download/$VERSION/yq_linux_arm64"
+          echo "$SHA256  $RUNNER_TEMP/yq" | sha256sum --check --strict
+          sudo install -m 0755 "$RUNNER_TEMP/yq" /usr/local/bin/yq
+
       - name: Resolve the candidate chart
         id: candidate
         env:
@@ -279,6 +331,12 @@ jobs:
           fi
           echo "chart=$chart" >> "$GITHUB_OUTPUT"
 
+      - name: Check that the runner and the node are native arm64, and watch the containers
+        if: inputs.architecture == 'arm64'
+        env:
+          KIND_NODE: chart-testing-control-plane
+        run: bash qualification/native-arch.sh start qualification-browser "$RUNNER_TEMP/browser"
+
       - name: Browser specs against the candidate chart
         env:
           NAMESPACE: qualification-browser
@@ -288,8 +346,14 @@ jobs:
           INJECT_FAILURE: ${{ inputs.inject_failure }}
         run: bash qualification/browser/run.sh
 
+      - name: Prove that every container ran on native arm64
+        if: ${{ !cancelled() && inputs.architecture == 'arm64' }}
+        env:
+          KIND_NODE: chart-testing-control-plane
+        run: bash qualification/native-arch.sh verify "$RUNNER_TEMP/browser" backstage-backend install-dynamic-plugins postgres
+
       - name: Scan the candidate image
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && inputs.architecture != 'arm64' }}
         env:
           CHART: ${{ steps.candidate.outputs.chart }}
           # A self-test qualifies the qualification, not an image, and a vulnerability database
@@ -302,7 +366,7 @@ jobs:
           qualification/scan/run.sh "$image"
 
       - name: Scan the operating-system packages of the candidate image
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && inputs.architecture != 'arm64' }}
         timeout-minutes: 20
         env:
           CHART: ${{ steps.candidate.outputs.chart }}
@@ -314,10 +378,11 @@ jobs:
           qualification/scan/os-packages.sh "$image"
 
       - name: Set up skopeo
+        if: inputs.architecture != 'arm64'
         run: command -v skopeo || { sudo apt-get update && sudo apt-get install -y skopeo; }
 
       - name: Scan the OCI plugin artifacts the pinned index enables by default, report only
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && inputs.architecture != 'arm64' }}
         env:
           CHART: ${{ steps.candidate.outputs.chart }}
           OUT: ${{ runner.temp }}/scan/face-defaults
@@ -338,7 +403,15 @@ jobs:
         if: always()
         env:
           SCAN_OUT: ${{ runner.temp }}/scan
+          ARCHITECTURE: ${{ inputs.architecture || 'amd64' }}
         run: |
+          printf '# Browser on %s\n\n' "$ARCHITECTURE" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$ARCHITECTURE" = arm64 ]; then
+            if [ -f "$RUNNER_TEMP/browser/native-architecture.md" ]; then
+              cat "$RUNNER_TEMP/browser/native-architecture.md" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            printf '\nVulnerability scans: skipped, they run on amd64 only.\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
           for summary in "$SCAN_OUT/scan-summary.md" "$SCAN_OUT/os/os-packages-summary.md" "$SCAN_OUT/face-defaults/summary.md"; do
             if [ -f "$summary" ]; then
               cat "$summary" >> "$GITHUB_STEP_SUMMARY"
@@ -350,12 +423,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: qualification-browser
+          name: qualification-browser${{ inputs.architecture == 'arm64' && '-arm64' || '' }}
           path: ${{ runner.temp }}/browser
           retention-days: 14
 
       - name: Upload the scan report
-        if: always()
+        if: ${{ always() && inputs.architecture != 'arm64' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: qualification-scan
