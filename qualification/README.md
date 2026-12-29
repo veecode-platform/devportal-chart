@@ -121,7 +121,6 @@ requests, the nightly and a dispatch without the input run on amd64. What differ
 - The artifacts are `qualification-sequence-arm64` and `qualification-browser-arm64`. The names with no
   suffix are the amd64 ones, so `prior-qualification.sh`, which reads `qualification-sequence`, never
   takes an arm64 run as the qualification of a release pull request.
-- The workflow installs `yq`, which the arm64 runner lacks, at a pinned version and checksum.
 
 The plugin catalog index has one manifest, with no architecture, and holds only configuration files.
 `skopeo --override-arch amd64` reads the same index on both.
