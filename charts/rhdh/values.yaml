@@ -264,6 +264,8 @@ appConfig:
               title: GitHub Issues
     # The guides of the Quickstart drawer. The *Key entries are translated by files/veecode/translations.json (i18n.overrides);
     # the plain text is what shows without that file. In a guide of your own, leave the *Key entries out.
+    # A guide without roles is for administrators only. With permissions on, the plugin counts as admin whoever may create
+    # roles (policy.entity.create), and as developer everyone else; with permissions off, everyone is admin.
     quickstart:
       - title: Conheça o catálogo
         titleKey: steps.learnAboutCatalog.title
@@ -274,6 +276,7 @@ appConfig:
           text: Abrir o catálogo
           textKey: steps.learnAboutCatalog.ctaTitle
           link: /catalog
+        roles: [admin, developer]
       - title: Crie a partir de um template
         titleKey: steps.exploreSelfServiceTemplates.title
         icon: SelfService
@@ -283,6 +286,7 @@ appConfig:
           text: Ver os templates
           textKey: steps.exploreSelfServiceTemplates.ctaTitle
           link: /create
+        roles: [admin, developer]
       - title: Instale plugins
         titleKey: steps.managePlugins.title
         icon: Plugins
@@ -301,6 +305,7 @@ appConfig:
           text: Abrir o guia
           textKey: steps.findAllLearningPaths.ctaTitle
           link: https://docs.platform.vee.codes/devportal/intro
+        roles: [admin, developer]
     # One list per installation: it replaces the list of the image, and a list in your values replaces this one.
     # Only extensions of plugins that this chart or the catalog index enables by default.
     extensions:
@@ -403,6 +408,12 @@ appConfig:
           - {permission: kong.service.read, action: read}
           - {permission: kong.routes.read, action: read}
           - {permission: kong.plugins.read, action: read}
+          # The catalog and the templates, with the names of systems and people. Without these three, whoever has no other
+          # role sees an empty catalog. Nothing here creates, registers or runs. A list in your values replaces this one:
+          # to close the catalog, repeat only the entries you keep.
+          - {permission: catalog.entity.read, action: read}
+          - {permission: scaffolder.template.parameter.read, action: read}
+          - {permission: scaffolder.template.step.read, action: read}
   # Learning Paths: the page reads {proxy}/developer-hub/learning-paths; without this endpoint it shows Red Hat's list,
   # built into the plugin. Our list is files/veecode/learning-paths.json, served from the tag of this chart version in
   # its public repository, so it goes over 443 (already allowed in the NetworkPolicy) and changes with the chart.
