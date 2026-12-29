@@ -403,6 +403,12 @@ appConfig:
           - {permission: kong.service.read, action: read}
           - {permission: kong.routes.read, action: read}
           - {permission: kong.plugins.read, action: read}
+          # The catalog and the templates, with the names of systems and people. Without these three, whoever has no other
+          # role sees an empty catalog. Nothing here creates, registers or runs. A list in your values replaces this one:
+          # to close the catalog, repeat only the entries you keep.
+          - {permission: catalog.entity.read, action: read}
+          - {permission: scaffolder.template.parameter.read, action: read}
+          - {permission: scaffolder.template.step.read, action: read}
   # Learning Paths: the page reads {proxy}/developer-hub/learning-paths; without this endpoint it shows Red Hat's list,
   # built into the plugin. Our list is files/veecode/learning-paths.json, served from the tag of this chart version in
   # its public repository, so it goes over 443 (already allowed in the NetworkPolicy) and changes with the chart.
