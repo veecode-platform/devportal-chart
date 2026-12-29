@@ -33,25 +33,25 @@ mkdir -p "$REPO/charts/rhdh" "$REPO/qualification" "$REPO/.github/workflows" "$R
 cat > "$REPO/charts/rhdh/Chart.yaml" <<EOF
 apiVersion: v2
 name: devportal
-version: 4.0.0-rc.5
-appVersion: 4.0.0-rc.5
+version: 4.0.0-rc.6
+appVersion: 4.0.0-rc.6
 EOF
 cat > "$REPO/charts/rhdh/values.yaml" <<EOF
 host: example.test
 image:
   registry: docker.io
   repository: veecode/devportal
-  tag: 4.0.0-rc.5
+  tag: 4.0.0-rc.6
   digest: $OLD_DIGEST
   pullPolicy: IfNotPresent
 catalogIndex:
   image:
     registry: quay.io
     repository: veecode/plugin-catalog-index
-    tag: 4.0.0-rc.5
+    tag: 4.0.0-rc.6
     digest: sha256:$(hex a)
 EOF
-printf '{"tag":"4.0.0-rc.5","digest":"%s"}\n' "$OLD_DIGEST" > "$REPO/charts/rhdh/values.schema.json"
+printf '{"tag":"4.0.0-rc.6","digest":"%s"}\n' "$OLD_DIGEST" > "$REPO/charts/rhdh/values.schema.json"
 echo "generated readme" > "$REPO/charts/rhdh/README.md"
 echo "#!/usr/bin/env bash" > "$REPO/qualification/sequence.sh"
 echo "name: Qualification" > "$REPO/.github/workflows/qualification.yaml"
@@ -63,9 +63,9 @@ BASE=$(git_in rev-parse HEAD)
 
 # The image moves the way a release pull request moves it: version, tag, digest, schema defaults.
 move_image() {
-  yq -i '.version = "4.0.0-rc.6" | .appVersion = "4.0.0-rc.6"' "$REPO/charts/rhdh/Chart.yaml"
-  yq -i ".image.tag = \"4.0.0-rc.6\" | .image.digest = \"$NEW_DIGEST\"" "$REPO/charts/rhdh/values.yaml"
-  printf '{"tag":"4.0.0-rc.6","digest":"%s"}\n' "$NEW_DIGEST" > "$REPO/charts/rhdh/values.schema.json"
+  yq -i '.version = "4.0.0-rc.7" | .appVersion = "4.0.0-rc.7"' "$REPO/charts/rhdh/Chart.yaml"
+  yq -i ".image.tag = \"4.0.0-rc.7\" | .image.digest = \"$NEW_DIGEST\"" "$REPO/charts/rhdh/values.yaml"
+  printf '{"tag":"4.0.0-rc.7","digest":"%s"}\n' "$NEW_DIGEST" > "$REPO/charts/rhdh/values.schema.json"
 }
 move_image_digest() { yq -i ".image.digest = \"$NEW_DIGEST\"" "$REPO/charts/rhdh/values.yaml"; }
 move_image_registry() { yq -i '.image.registry = "quay.io"' "$REPO/charts/rhdh/values.yaml"; }
@@ -75,7 +75,7 @@ touch_workflow() { echo "# changed" >> "$REPO/.github/workflows/qualification.ya
 touch_unrelated() {
   echo "more notes" >> "$REPO/docs/notes.md"
   yq -i '.host = "other.example.test"' "$REPO/charts/rhdh/values.yaml"
-  yq -i '.version = "4.0.0-rc.6"' "$REPO/charts/rhdh/Chart.yaml"
+  yq -i '.version = "4.0.0-rc.7"' "$REPO/charts/rhdh/Chart.yaml"
 }
 
 # $1 case name, $2 what to run on the branch, $3 script, $4 expected exit status, $5 expected
