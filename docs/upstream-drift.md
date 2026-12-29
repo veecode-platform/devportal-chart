@@ -3,7 +3,7 @@
 > **4.x line.** The product chart is `charts/rhdh`, from Red Hat's `charts/rhdh` 3.4.23 at commit
 > `f284e128f771e665b55dc7e80148a07cbd983c49` (branch `release-2.1`). What differs: `Chart.yaml` (identity and lineage),
 > `values.yaml` (default values only), `files/veecode/` (logos, the guest sign-in config, the default RBAC policy, the
-> translations of the Quickstart drawer and the Learning Paths list, which the portal reads from this repository at the tag of the chart version) and a notice at the top of
+> translations of the Quickstart drawer and of the Marketplace badges, and the Learning Paths list, which the portal reads from this repository at the tag of the chart version) and a notice at the top of
 > the README. `templates/_veecode.tpl` is a new file. Two templates of Red Hat change:
 >
 > - `templates/_backstage-pod-template.tpl`: four lines. The `checksum/veecode-auth` annotation, so that a change of

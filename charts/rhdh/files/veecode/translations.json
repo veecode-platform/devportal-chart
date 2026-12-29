@@ -45,5 +45,22 @@
       "steps.findAllLearningPaths.description": "A documentação oficial explica a instalação, os plugins e o RBAC.",
       "steps.findAllLearningPaths.ctaTitle": "Abrir o guia"
     }
+  },
+  "plugin.extensions": {
+    "en": {
+      "badges.gaAndSupportedBy": "Generally available (GA): the plugin has a stable version",
+      "badges.gaAndSupported": "Generally available (GA): the plugin has a stable version",
+      "badges.productionReadyBy": "The plugin has a stable version",
+      "badges.productionReady": "The plugin has a stable version",
+      "metadata.supportProvider": "Upstream provider"
+    },
+    "pt": {
+      "badges.generallyAvailable": "Disponível em geral (GA)",
+      "badges.gaAndSupportedBy": "Disponível em geral (GA): o plugin tem versão estável",
+      "badges.gaAndSupported": "Disponível em geral (GA): o plugin tem versão estável",
+      "badges.productionReadyBy": "O plugin tem versão estável",
+      "badges.productionReady": "O plugin tem versão estável",
+      "metadata.supportProvider": "Fornecedor na origem"
+    }
   }
 }

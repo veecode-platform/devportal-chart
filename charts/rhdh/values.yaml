@@ -347,7 +347,7 @@ appConfig:
   i18n:
     overrides:
       # files/veecode/translations.json, mounted from the ConfigMap veecode-translations: the Quickstart drawer with our
-      # product name, in English and Portuguese.
+      # product name, and the Marketplace badges and details without a promise of support by a third party. English and Portuguese.
       - /opt/app-root/src/veecode-translations/translations.json
   backend:
     baseUrl: 'https://{{- include "rhdh.hostname" . }}'
