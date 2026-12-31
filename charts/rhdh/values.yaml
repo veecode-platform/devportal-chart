@@ -398,8 +398,11 @@ appConfig:
       # files/veecode/rbac-policy.csv, mounted from the ConfigMap veecode-rbac (extraDeploy, extraVolumes).
       policies-csv-file: /opt/app-root/src/veecode-rbac/rbac-policy.csv
       policyFileReload: true
-      # Plugins whose permissions the RBAC page lists. The portal logs an error for one that is not installed.
-      pluginsWithPermission: [catalog, scaffolder, permission, kong-service-manager-backend]
+      # Plugins whose permissions the RBAC page lists: only the ones that come enabled, because the portal logs an error
+      # for one that is not installed. A list in your values replaces this one: repeat it and add the IDs of the plugins
+      # you enable, such as kong-service-manager-backend, github-workflow-backend, gitlab-pipelines, app-logs and
+      # cost-insights-aws.
+      pluginsWithPermission: [catalog, scaffolder, permission, about, extensions]
       # What every signed-in user may do, besides the roles they have.
       defaultPermissions:
         defaultRole: role:default/authenticated
@@ -407,7 +410,8 @@ appConfig:
           - {permission: kong.instances.read, action: read}
           - {permission: kong.service.read, action: read}
           - {permission: kong.routes.read, action: read}
-          - {permission: kong.plugins.read, action: read}
+          # Not kong.plugins.read: it returns the configuration of the Kong plugins, which can hold a password or a token
+          # in plain text. Only role:default/admin has it (rbac-policy.csv).
           # The catalog and the templates, with the names of systems and people. Without these three, whoever has no other
           # role sees an empty catalog. Nothing here creates, registers or runs. A list in your values replaces this one:
           # to close the catalog, repeat only the entries you keep.

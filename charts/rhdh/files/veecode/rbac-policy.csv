@@ -6,6 +6,10 @@
 # the RBAC page come from permission.rbac.admin (users and superUsers) or from roles of your own.
 # The default role, for every signed-in user, is in permission.rbac.defaultPermissions (values.yaml), not here: this
 # format has no way to name "everyone".
+#
+# Not here either: the permissions that read the data of every app or entity, whoever owns it. Each one also needs its key
+# in the app-config: gitlab.pipeline.read.all (gitlabPipelines.readAll), app-logs.read.all (appLogs.readAll),
+# app-publication.read.all (appPublication.readAll) and aws-app-secrets.list.all (appSecrets.listAll).
 
 # Kong: reading, and every change that goes through the Kong Admin API or a workflow
 p, role:default/admin, kong.instances.read, read, allow
@@ -22,11 +26,26 @@ p, role:default/admin, kong.plugin.route.apply, create, allow
 p, role:default/admin, kong.plugin.route.update, update, allow
 p, role:default/admin, kong.plugin.route.disable, delete, allow
 p, role:default/admin, kong.plugin.promote, create, allow
+# GitHub Workflows: the tab and its card, start, cancel, and the log of a run
+p, role:default/admin, github.workflow.read, read, allow
+p, role:default/admin, github.workflow.run, create, allow
+p, role:default/admin, github.workflow.cancel, delete, allow
+p, role:default/admin, github.workflow.logs.read, read, allow
+# GitLab Pipelines: the tab and its card, start a pipeline, start a manual job, cancel. For the entities the person owns
+p, role:default/admin, gitlab.pipeline.read, read, allow
+p, role:default/admin, gitlab.pipeline.trigger, create, allow
+p, role:default/admin, gitlab.pipeline.play, update, allow
+p, role:default/admin, gitlab.pipeline.cancel, delete, allow
 # AWS Cost Insights
 p, role:default/admin, cost-insights-aws.cost.read, read, allow
 # Adoption Insights and Platform Value (the Platform Value tabs need both)
 p, role:default/admin, adoption-insights.events.read, read, allow
 p, role:default/admin, platform-value.read, read, allow
+# About: the operating system and the resources of the server that runs the portal
+p, role:default/admin, about.host.read, read, allow
+# Marketplace: which plugins are installed, and their configuration. Not here: extensions.plugin.configuration.write
+# (action create), which installs plugins and changes their configuration.
+p, role:default/admin, extensions.plugin.configuration.read, read, allow
 # Kubernetes: the Kubernetes tab of an entity. Other roles need the same two lines, with their name. Not here:
 # kubernetes.proxy (action use), which sends any request to the cluster with the credentials of the portal.
 p, role:default/admin, kubernetes.clusters.read, read, allow
