@@ -43,9 +43,9 @@ p, role:default/admin, adoption-insights.events.read, read, allow
 p, role:default/admin, platform-value.read, read, allow
 # About: the operating system and the resources of the server that runs the portal
 p, role:default/admin, about.host.read, read, allow
-# Marketplace: which plugins are installed, and their configuration. Not here: extensions.plugin.configuration.write
-# (action create), which installs plugins and changes their configuration.
+# Marketplace: which plugins are installed, and their configuration; install plugins and change their configuration
 p, role:default/admin, extensions.plugin.configuration.read, read, allow
+p, role:default/admin, extensions.plugin.configuration.write, create, allow
 # Kubernetes: the Kubernetes tab of an entity. Other roles need the same two lines, with their name. Not here:
 # kubernetes.proxy (action use), which sends any request to the cluster with the credentials of the portal.
 p, role:default/admin, kubernetes.clusters.read, read, allow

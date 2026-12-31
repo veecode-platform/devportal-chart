@@ -407,14 +407,12 @@ appConfig:
       defaultPermissions:
         defaultRole: role:default/authenticated
         basicPermissions:
-          - {permission: kong.instances.read, action: read}
-          - {permission: kong.service.read, action: read}
-          - {permission: kong.routes.read, action: read}
-          # Not kong.plugins.read: it returns the configuration of the Kong plugins, which can hold a password or a token
-          # in plain text. Only role:default/admin has it (rbac-policy.csv).
+          # No kong.* permission: the configuration of a Kong plugin, the path of a service or of a route and the headers of
+          # a route can hold a password or a token in plain text. Only role:default/admin reads them (rbac-policy.csv);
+          # give other people a role of your own with the four kong.*.read permissions.
           # The catalog and the templates, with the names of systems and people. Without these three, whoever has no other
           # role sees an empty catalog. Nothing here creates, registers or runs. A list in your values replaces this one:
-          # to close the catalog, repeat only the entries you keep.
+          # to close the catalog, repeat only the scaffolder entries. Do not leave the list empty: the portal does not start.
           - {permission: catalog.entity.read, action: read}
           - {permission: scaffolder.template.parameter.read, action: read}
           - {permission: scaffolder.template.step.read, action: read}
