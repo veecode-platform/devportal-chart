@@ -52,6 +52,9 @@ jobs:
       - name: Test what the chart does with the values of an install
         run: python hack/test-chart-values.py
 
+      - name: Test which release becomes the latest
+        run: python hack/test-release-latest.py
+
       - name: Set up chart-testing
         uses: helm/chart-testing-action@6ec842c01de15ebb84c8627d2744a0c2f2755c9f # v2.8.0
         with:

@@ -4,7 +4,12 @@ on:
   push:
     tags:
       - "chart-v*"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      latest:
+        description: Mark a final 4.x version as the latest release of the repository
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -103,6 +108,7 @@ jobs:
           CHART_VERSION: ${{ steps.package.outputs.chart_version }}
           PACKAGE_PATH: ${{ steps.package.outputs.package_path }}
           CHECKSUM_PATH: ${{ steps.package.outputs.checksum_path }}
+          MARK_LATEST: ${{ inputs.latest || false }}
         run: |
           set -euo pipefail
 
@@ -124,6 +130,9 @@ jobs:
             release_flags=()
             if [[ "${CHART_VERSION}" == *-* ]]; then
               release_flags=(--prerelease --latest=false)
+            elif [ "${CHART_VERSION%%.*}" -ge 4 ] && [ "${MARK_LATEST}" != true ]; then
+              # Without the flag GitHub makes the new release the latest one, which still is the 3.x line.
+              release_flags=(--latest=false)
             fi
             gh release create "${TAG}" \
               "${PACKAGE_PATH}" \
