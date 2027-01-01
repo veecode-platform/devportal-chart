@@ -5,6 +5,8 @@ Installer: the init container that installs the plugins must connect to the same
 name of the Secret in extraEnvFrom or envFromOverride, and must not read anything else from that Secret. The rendered
 command runs here in /bin/sh with the environment Kubernetes would build and a `node` that records it.
 
+Menu: the catalog graph page must exist, because the graph cards link to it, and must stay out of the sidebar.
+
 Keys of the 1.x chart: Helm ignores keys it does not know, so the chart must refuse `upstream` and `global.dynamic`.
 
 Usage: hack/test-chart-values.py [chart directory]
@@ -128,6 +130,22 @@ extra = {"HTTPS_PROXY": "http://proxy:3128", "NODE_OPTIONS": "--max-old-space-si
 seen = check_installer("a Secret with other variables", {"extraEnvFrom": [secret("mine")]}, {"mine": PG | extra}, PG)
 check("the installer does not read the other variables", not set(extra) & set(seen), sorted(set(extra) & set(seen)))
 
+
+def frontend_extensions():
+    for doc in yaml.safe_load_all(render({}).stdout):
+        if doc and doc["kind"] == "ConfigMap":
+            for text in doc.get("data", {}).values():
+                config = yaml.safe_load(text) if "extensions:" in text else None
+                if isinstance(config, dict) and "extensions" in config.get("app", {}):
+                    entries = config["app"]["extensions"]
+                    return {k: v for e in entries for k, v in (e.items() if isinstance(e, dict) else [(e, True)])}
+    sys.exit("no app.extensions in the rendered chart")
+
+
+extensions = frontend_extensions()
+check("the catalog graph page is on", extensions.get("page:catalog-graph") is True, extensions.get("page:catalog-graph"))
+hidden = [(v.get("config") or {}).get("to") for k, v in extensions.items() if k.startswith("sidebar-item:") and isinstance(v, dict)]
+check("the catalog graph page is out of the menu", "/catalog-graph" in hidden, hidden)
 
 
 def check_refused(name, values, key):
