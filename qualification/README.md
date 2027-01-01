@@ -62,7 +62,7 @@ run qualifies:
 To qualify a published package, dispatch the workflow with the chart version:
 
 ```bash
-gh workflow run qualification.yaml -R veecode-platform/devportal-chart --ref veecode/release-2.1 -f chart_version=4.0.0-rc.7
+gh workflow run qualification.yaml -R veecode-platform/devportal-chart --ref veecode/release-2.1 -f chart_version=4.0.0-rc.8
 ```
 
 Use a 4.x version other than `4.0.0-rc.1`, which has no previous chart. For a 3.x version, dispatch
@@ -75,15 +75,15 @@ the checksum before they install anything, as the next-charts ingest does.
 To qualify an image before any chart pins it, dispatch the workflow with its tag instead:
 
 ```bash
-gh workflow run qualification.yaml -R veecode-platform/devportal-chart --ref veecode/release-2.1 -f image_tag=4.0.0-rc.8
+gh workflow run qualification.yaml -R veecode-platform/devportal-chart --ref veecode/release-2.1 -f image_tag=4.0.0-rc.9
 ```
 
 To qualify on arm64, add `-f architecture=arm64` to either dispatch; see [On arm64](#on-arm64).
 
 The run resolves the tag of `docker.io/veecode/devportal` to its digest once, in the first
 job, and both jobs install the chart at the dispatched ref with that digest. The chart gets the
-next version that is not published: the next candidate while the chart is a candidate (`4.0.0-rc.8`
-while it is `4.0.0-rc.7`), or the next patch with `-rc.0` while it is a final (`4.0.1-rc.0`). It
+next version that is not published: the next candidate while the chart is a candidate (`4.0.0-rc.9`
+while it is `4.0.0-rc.8`), or the next patch with `-rc.0` while it is a final (`4.0.1-rc.0`). It
 only makes the newest release up to this chart the previous one. The manifest
 records the digest the run qualified, so a release can promote a candidate whose digest a run
 already qualified without publishing a candidate chart.
@@ -91,7 +91,7 @@ already qualified without publishing a candidate chart.
 The nightly runs only from the default branch, so it qualifies `edge` with the 3.x chart of `main`.
 
 The previous chart is the newest release of the same major that is older than the candidate, by
-the `chart-v*` tags of this repository, candidates included: `4.0.0-rc.7` for `4.0.0-rc.8`. The
+the `chart-v*` tags of this repository, candidates included: `4.0.0-rc.8` for `4.0.0-rc.9`. The
 [next-charts index](https://veecode-platform.github.io/next-charts/index.yaml) does not list 4.x
 yet. A 3.x chart is never the previous one, because its values have another layout; the move from
 3.x to 4.x is not qualified here. Its package is downloaded and checked the same way.
@@ -310,7 +310,7 @@ Dispatch it with a self-test of a published version, for example:
 
 ```bash
 gh workflow run qualification.yaml -R veecode-platform/devportal-chart --ref BRANCH \
-  -f chart_version=4.0.0-rc.7 -f self_test=true -f inject_failure=missing-plugin
+  -f chart_version=4.0.0-rc.8 -f self_test=true -f inject_failure=missing-plugin
 ```
 
 The run must go red, and only the job that the value breaks.
